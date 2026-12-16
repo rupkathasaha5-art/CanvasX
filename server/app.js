@@ -6,10 +6,10 @@ import { accounts, cookieName } from './accounts.js';
 import { projects } from './projects.js';
 import { productionMiddleware } from './production.js';
 
-export function createApp({ db, models, secret, production = false } = {}) {
+export function createApp({ db, models, secret, production = false, vercel = false } = {}) {
   const app = express();
   app.disable('x-powered-by');
-  if (production) productionMiddleware(app);
+  if (production) productionMiddleware(app, vercel);
   app.get('/api/health', (_req, res) => {
     res.set('Cache-Control', 'no-store');
     if (db && db.readyState !== 1) return res.status(503).json({ status: 'unavailable' });
@@ -31,7 +31,7 @@ export function createApp({ db, models, secret, production = false } = {}) {
       resave: false,
       saveUninitialized: false,
       cookie: { httpOnly: true, sameSite: 'lax', secure: production, maxAge: 7 * 86400000 },
-    }), accounts(models), projects(models));
+    }), accounts(models), projects(models, vercel));
   }
   app.use((_req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } }));
   app.use((err, _req, res, next) => {
@@ -44,7 +44,7 @@ export function createApp({ db, models, secret, production = false } = {}) {
       return res.status(409).json({ error: { code: 'EMAIL_TAKEN', message: 'Email is already registered.' } });
     }
     if (err.type === 'entity.too.large') {
-      return res.status(413).json({ error: { code: 'TOO_LARGE', message: 'Upload exceeds the size limit (5 MB per image, 1 MB per document).' } });
+      return res.status(413).json({ error: { code: 'TOO_LARGE', message: 'Upload exceeds the size limit (' + (vercel ? 4 : 5) + ' MB per image, 1 MB per document).' } });
     }
     if (err.status >= 400 && err.status < 500) {
       return res.status(err.status).json({ error: { code: 'BAD_REQUEST', message: 'Invalid request.' } });

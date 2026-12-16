@@ -9,9 +9,9 @@ export function requireBuild() {
   if (!existsSync(index)) throw new Error('Missing dist/index.html. Run npm run build before starting production.');
 }
 
-export function productionMiddleware(app) {
-  // The process listens on loopback only. The local TLS proxy must replace forwarded headers.
-  app.set('trust proxy', 'loopback');
+export function productionMiddleware(app, vercel = false) {
+  // Only the hosted function uses Vercel's single trusted forwarding hop.
+  app.set('trust proxy', vercel ? 1 : 'loopback');
   app.use((req, res, next) => {
     res.set({
       'X-Content-Type-Options': 'nosniff',
@@ -29,6 +29,7 @@ export function productionMiddleware(app) {
     }
     next();
   });
+  if (vercel) return; // Vercel serves the Vite output separately.
   app.use('/assets', express.static(assets, { index: false, redirect: false, immutable: true, maxAge: '1y' }));
   app.get(['/', '/login', '/register', '/dashboard', '/projects/:id'], (_req, res) => {
     res.set('Cache-Control', 'no-cache').sendFile(index);

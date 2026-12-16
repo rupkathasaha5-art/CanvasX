@@ -2,6 +2,7 @@ const links = [{ label: 'Email me', url: 'mailto:elena@example.org' }];
 export const illustrations = ['Forest', 'Mountains', 'Orbit', 'None'];
 export const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 export const imageLimit = 5 * 1024 * 1024;
+export const vercelImageLimit = 4 * 1024 * 1024;
 export const textTags = ['p', 'h1', 'h2', 'h3', 'small'];
 export const richFields = ['name', 'title', 'introduction', 'heading', 'biography', 'education',
   'experience', 'researchInterests', 'organization', 'copyright'];

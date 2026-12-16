@@ -1,6 +1,6 @@
 import { Router, raw } from 'express';
 import sharp from 'sharp';
-import { assetIds, imageTypes, imageLimit } from '../shared/blocks.js';
+import { assetIds, imageTypes, imageLimit, vercelImageLimit } from '../shared/blocks.js';
 import { exportEvent, newProject, objectId, updateProject } from './validation.js';
 
 function missing(res) {
@@ -11,7 +11,8 @@ function conflict(res) {
   return res.status(409).json({ error: { code: 'STALE_REVISION', message: 'Reload the latest project and try again.' } });
 }
 
-export function projects({ Project, Export, Asset }) {
+export function projects({ Project, Export, Asset }, vercel = false) {
+  const limit = vercel ? vercelImageLimit : imageLimit;
   const router = Router();
   router.param('id', (req, res, next, id) => {
     req.projectFilter = { _id: objectId.parse(id), owner: req.user._id };
@@ -66,7 +67,7 @@ export function projects({ Project, Export, Asset }) {
     return res.status(400).json({ error: { code: 'INVALID_IMAGE', message: 'This image is unavailable for this project.' } });
   }
 
-  router.post('/projects/:id/images', raw({ type: imageTypes, limit: imageLimit, inflate: false }), async (req, res) => {
+  router.post('/projects/:id/images', raw({ type: imageTypes, limit, inflate: false }), async (req, res) => {
     if (!await Project.exists(req.projectFilter)) return missing(res);
     let bytes;
     try {
@@ -78,6 +79,9 @@ export function projects({ Project, Export, Asset }) {
         .webp({ quality: 88 }).toBuffer();
     } catch {
       return res.status(400).json({ error: { code: 'INVALID_IMAGE', message: 'Choose a valid JPEG, PNG or WebP up to 25 megapixels.' } });
+    }
+    if (vercel && bytes.length > limit) {
+      return res.status(413).json({ error: { code: 'TOO_LARGE', message: 'Optimized image exceeds 4 MB. Choose a smaller image.' } });
     }
     const asset = await Asset.create({ owner: req.user._id, project: req.params.id, bytes });
     res.status(201).json({ id: asset.id });

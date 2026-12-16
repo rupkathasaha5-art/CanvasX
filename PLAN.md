@@ -55,3 +55,8 @@ The [CI workflow](.github/workflows/ci.yml) and [release guide](docs/release.md)
 
 - Allow two-dimensional placement with a live preview, alignment guides and a collapsible properties panel.
 - **Acceptance** – Sections can sit side by side, move independently and retain placement through save, undo, preview and export. Narrow screens stack sections. Selecting a section or using the toolbar icon restores the hidden panel.
+
+## Vercel Hobby release — Hosted verification pending
+
+- Serve the Vite build and Express API together with a free Atlas database and private runtime variables.
+- **Acceptance** – Confirm the free plans, HTTPS, API health, sign-in, project isolation, image upload, persistence, direct navigation, preview, offline export and logout on the hosted URL.

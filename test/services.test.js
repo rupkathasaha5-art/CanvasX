@@ -4,6 +4,8 @@ import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import { createApp } from '../server/app.js';
+import { vercelHandler } from '../server/vercel.js';
+import { createServer } from 'node:http';
 import { connectDatabase } from '../server/database.js';
 import sharp from 'sharp';
 import { createBlock, imageLimit } from '../shared/blocks.js';
@@ -31,6 +33,43 @@ before(async () => {
 after(async () => {
   await stopApi();
   await mongo?.stop();
+});
+
+test('Vercel handler retries startup, reuses the pool and serves secure API requests', async t => {
+  let attempts = 0;
+  const uri = mongo.getUri('vercel_test');
+  const handler = vercelHandler({ MONGODB_URI: uri, SESSION_SECRET: secret }, async (...args) => {
+    if (++attempts === 1) throw new Error(secret);
+    assert.deepEqual(args, [uri, false, 5]);
+    const db = await connectDatabase(...args);
+    t.after(() => db.close());
+    return db;
+  });
+  const instance = createServer(handler).listen(0, '127.0.0.1');
+  t.after(() => instance.close());
+  await once(instance, 'listening');
+  const base = 'http://127.0.0.1:' + instance.address().port + '/api';
+  const failed = await fetch(base + '/health');
+  assert.equal(failed.status, 503);
+  assert.ok(!(await failed.text()).includes(secret));
+  const headers = { 'X-Forwarded-Proto': 'https', 'X-CanvasX': '1', 'Content-Type': 'application/json' };
+  const responses = await Promise.all(['/health','/projects'].map(path => fetch(base + path, { headers })));
+  assert.deepEqual(responses.map(r => r.status), [200,401]);
+  assert.equal(attempts, 2);
+  const post = (path, data) => fetch(base + path, { method: 'POST', headers, body: JSON.stringify(data) });
+  const registration = await post('/auth/register', { displayName: 'Ada', email: 'ada@example.com', password: randomBytes(16).toString('hex') });
+  assert.equal(registration.status, 201);
+  const cookie = registration.headers.get('set-cookie');
+  assert.match(cookie, /Secure/);
+  headers.cookie = cookie.split(';')[0];
+  const created = await post('/projects', { name: 'Hosted test' });
+  assert.equal(created.status, 201);
+  const { _id } = await created.json();
+  const upload = await fetch(base + '/projects/' + _id + '/images', {
+    method: 'POST', headers: { ...headers, 'Content-Type': 'image/png' }, body: Buffer.alloc(4 * 1024 * 1024 + 1),
+  });
+  assert.equal(upload.status, 413);
+  assert.match((await upload.json()).error.message, /4 MB/);
 });
 
 function client(cookie = '') {

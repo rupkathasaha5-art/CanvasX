@@ -24,7 +24,16 @@ The [workflow](../.github/workflows/ci.yml) runs these checks on pushes and pull
 
 Tests run in Chrome with a simulated local proxy. They do not exercise a real certificate, the target host, a production database or every browser and assistive technology.
 
-## Production configuration
+## Vercel Hobby deployment
+
+For personal, non-commercial use, select a [Hobby](https://vercel.com/docs/plans/hobby) workspace and an [Atlas Free M0 cluster](https://www.mongodb.com/docs/atlas/tutorial/deploy-free-tier-cluster/). Use the included vercel.app hostname. Stop if setup requires a paid plan, trial, add-on or billing details.
+
+- Deploy the repository root using [vercel.json](../vercel.json). Vite builds the static frontend. Requests under `/api` route to [api/canvas.js](../api/canvas.js). Use Node 22.x. No local proxy or persistent server process is needed.
+- Set `MONGODB_URI` and `SESSION_SECRET` as sensitive production variables in Vercel. Use an authenticated Atlas URI with a dedicated database name and a database-scoped user. Use a fresh, stable random secret of at least 32 characters. Keep production credentials out of preview environments, client variables and Git. Configure Atlas network access for authorized traffic only.
+- Hosted uploads and optimized images have a 4 MiB cap to stay below the [function payload limit](https://vercel.com/docs/functions/limitations). The function reuses a small connection pool per instance. Login throttling is per instance. Monitor storage and free usage quotas.
+- Complete the hosted checks below before sharing the URL.
+
+## Self-hosted production configuration
 
 The supported topology is one Express process and an HTTPS reverse proxy on the same trusted host. The server binds to IPv4 loopback. A proxy on another machine or isolated container requires an explicit networking and proxy-trust design.
 

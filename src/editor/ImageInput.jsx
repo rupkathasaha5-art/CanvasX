@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { imageLimit, imageTypes, illustrations } from '../../shared/blocks.js';
+import { imageLimit, vercelImageLimit, imageTypes, illustrations } from '../../shared/blocks.js';
 import { api } from '../api.js';
 
 export function ImageInput({ values, change, projectId, setUploading }) {
@@ -11,8 +11,9 @@ export function ImageInput({ values, change, projectId, setUploading }) {
     const file = event.target.files[0];
     event.target.value = '';
     if (!file) return;
-    if (!imageTypes.includes(file.type) || !file.size || file.size > imageLimit) {
-      setError('Choose a JPEG, PNG or WebP up to 5 MB.');
+    const limit = import.meta.env.VITE_CANVASX_VERCEL === '1' ? vercelImageLimit : imageLimit;
+    if (!imageTypes.includes(file.type) || !file.size || file.size > limit) {
+      setError('Choose a JPEG, PNG or WebP up to ' + limit / 1048576 + ' MB.');
       return;
     }
     setError('');

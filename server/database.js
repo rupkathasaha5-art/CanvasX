@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { models } from './models.js';
 
-export async function connectDatabase(uri, local = false) {
+export async function connectDatabase(uri, local = false, maxPoolSize = 100) {
   let instance;
   if (!uri) {
     if (!local) throw new Error('Set MONGODB_URI before starting the API.');
@@ -24,7 +24,7 @@ export async function connectDatabase(uri, local = false) {
   }
 
   try {
-    await db.openUri(uri, { serverSelectionTimeoutMS: 5000 });
+    await db.openUri(uri, { serverSelectionTimeoutMS: 5000, maxPoolSize });
     const collections = models(db);
     await Promise.all(Object.values(collections).map(model => model.init()));
     return { db, models: collections, close };
