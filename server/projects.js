@@ -1,5 +1,6 @@
 import { Router, raw } from 'express';
 import sharp from 'sharp';
+import { uploadFailure } from './cloudinary.js';
 import { assetIds, imageTypes, imageLimit, vercelImageLimit } from '../shared/blocks.js';
 import { exportEvent, newProject, objectId, updateProject } from './validation.js';
 
@@ -107,8 +108,10 @@ export function projects({ Project, Export, Asset }, vercel = false, images = nu
       asset.cloudinaryId = 'canvasx/' + asset.id;
       try {
         await images.upload(asset.cloudinaryId, bytes);
-      } catch {
-        return storageFailure(res, 'Image upload failed. Please try again.');
+      } catch (error) {
+        const message = uploadFailure(error);
+        console.error('[image upload]', message);
+        return storageFailure(res, message);
       }
     } else asset.bytes = bytes;
     try {

@@ -41,6 +41,10 @@ For personal, non-commercial use, select a [Hobby](https://vercel.com/docs/plans
 
 Keep access to the same Cloudinary product environment for the lifetime of its images. Missing credentials disable cloud reads and cleanup. Failed uploads return an error rather than silently storing another copy. If deletion stops partway, restore provider access and retry deletion from the dashboard. Previously stored MongoDB images require no migration.
 
+### Troubleshooting hosted uploads
+
+The health endpoint checks MongoDB connectivity only. Test Cloudinary with a small JPEG or PNG in a dedicated project. If the upload fails, check the message under Upload image or the sanitized `[image upload]` category in Vercel runtime logs. For authentication failures, verify the active API key, secret and cloud name belong to the same product environment. Keep credentials out of logs and chat. After replacing a production secret, deploy again. For permission failures check authenticated upload access. For rate limits wait before retrying.
+
 ## Self-hosted production configuration
 
 The supported topology is one Express process and an HTTPS reverse proxy on the same trusted host. The server binds to IPv4 loopback. A proxy on another machine or isolated container requires an explicit networking and proxy-trust design.
