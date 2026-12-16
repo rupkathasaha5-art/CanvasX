@@ -1,0 +1,141 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { MongoMemoryServer } from 'mongodb-memory-server-core';
+import { createApp } from '../server/app.js';
+import { connectDatabase } from '../server/database.js';
+
+let mongo, database, server, url;
+const secret = randomBytes(32).toString('hex');
+
+async function startApi() {
+  database = await connectDatabase(mongo.getUri('canvasx_test'));
+  server = createApp({ ...database, secret }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  url = 'http://127.0.0.1:' + server.address().port + '/api';
+}
+async function stopApi() {
+  if (server?.listening) {
+    server.close();
+    await once(server, 'close');
+  }
+  await database?.close();
+}
+before(async () => {
+  mongo = await MongoMemoryServer.create();
+  await startApi();
+});
+after(async () => {
+  await stopApi();
+  await mongo?.stop();
+});
+
+function client(cookie = '') {
+  return {
+    get cookie() { return cookie; },
+    async request(method, path, expected, body, headers = {}) {
+      const response = await fetch(url + path, {
+        method,
+        headers: { cookie, 'X-CanvasX': '1', 'Content-Type': 'application/json', ...headers },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const setCookie = response.headers.get('set-cookie');
+      if (setCookie) cookie = setCookie.split(';')[0];
+      const data = response.status === 204 ? null : await response.json();
+      assert.equal(response.status, expected, method + ' ' + path + ' ' + (data?.error?.code ?? ''));
+      if (expected >= 400) assert.ok(data.error.message);
+      return { data, setCookie };
+    },
+  };
+}
+const password = randomBytes(16).toString('hex');
+const credentials = name => ({ email: name + '@example.com', password });
+
+test('registration, profile, session persistence, rotation and revocation', async () => {
+  const user = client();
+  const account = { ...credentials('Ada'), displayName: ' Ada ' };
+  const { data, setCookie } = await user.request('POST', '/auth/register', 201, account);
+  assert.equal(data.email, 'ada@example.com');
+  assert.equal(data.displayName, 'Ada');
+  assert.equal('passwordHash' in data, false);
+  assert.match(setCookie, /HttpOnly/);
+  assert.match(setCookie, /SameSite=Lax/);
+  assert.match(setCookie, /Expires=/);
+  const stored = await database.models.User.findById(data.id).select('+passwordHash');
+  assert.match(stored.passwordHash, /^\$argon2id\$/);
+  await client().request('POST', '/auth/register', 409, { ...account, email: data.email });
+  await user.request('PATCH', '/me', 400, { passwordHash: 'new' });
+  await user.request('PATCH', '/me', 200, { displayName: 'Ada L.', bio: 'Mathematician' });
+  await stopApi();
+  await startApi();
+  assert.equal((await user.request('GET', '/me', 200)).data.bio, 'Mathematician');
+  const old = client(user.cookie);
+  await user.request('POST', '/auth/login', 200, credentials('ada'));
+  assert.notEqual(user.cookie, old.cookie);
+  await old.request('GET', '/me', 401);
+  const saved = client(user.cookie);
+  await user.request('POST', '/auth/logout', 204);
+  await saved.request('GET', '/me', 401);
+  await user.request('POST', '/auth/login', 401, { ...credentials('ada'), password: 'wrong-password' });
+  const result = await user.request('POST', '/auth/login', 200, credentials('ada'));
+  assert.equal(result.data.displayName, 'Ada L.');
+});
+
+test('writes require the custom header and valid fields, private endpoints require a session', async () => {
+  const guest = client();
+  await guest.request('POST', '/auth/register', 403, {}, { 'X-CanvasX': '' });
+  await guest.request('POST', '/auth/register', 400, { email: 'invalid', password: 'short' });
+  for (const path of ['/me', '/projects', '/exports', '/projects/123']) {
+    await guest.request('GET', path, 401);
+  }
+  await guest.request('POST', '/projects', 401, { name: 'Example' });
+  const bad = await fetch(url + '/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CanvasX': '1' }, body: '{',
+  });
+  assert.equal(bad.status, 400);
+  assert.equal((await bad.json()).error.code, 'BAD_REQUEST');
+});
+
+test('project revisions, documents and export history are private and survive login', async () => {
+  const owner = client();
+  const other = client();
+  await owner.request('POST', '/auth/register', 201, { ...credentials('owner'), displayName: 'Owner' });
+  await other.request('POST', '/auth/register', 201, { ...credentials('other'), displayName: 'Other' });
+  await owner.request('POST', '/projects', 400, { name: '  ' });
+  await owner.request('GET', '/projects/invalid', 400);
+  const { data: project } = await owner.request('POST', '/projects', 201, { name: 'Draft' });
+  const path = '/projects/' + project._id;
+  assert.deepEqual(project.document, { schemaVersion: 1, blocks: [] });
+  const document = { schemaVersion: 1, blocks: [
+    { id: 'a', type: 'example', content: { entries: ['One', 'Two'] }, style: {}, layout: {} },
+  ] };
+  await owner.request('PATCH', path, 400, { revision: 0, owner: 'changed' });
+  const edits = await Promise.all(['A', 'B'].map(name => fetch(url + path, {
+    method: 'PATCH', headers: { cookie: owner.cookie, 'X-CanvasX': '1', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, document, revision: 0 }),
+  })));
+  assert.deepEqual(edits.map(response => response.status).sort(), [200, 409]);
+  const updated = await edits.find(response => response.ok).json();
+  assert.equal(updated.revision, 1);
+  const event = { revision: 1, format: 'html' };
+  await owner.request('POST', path + '/exports', 400, { ...event, format: 'exe' });
+  await owner.request('POST', path + '/exports', 409, { ...event, revision: 0 });
+  await owner.request('POST', path + '/exports', 201, event);
+  for (const route of ['/projects', '/exports']) {
+    assert.deepEqual((await other.request('GET', route, 200)).data, []);
+  }
+  await other.request('GET', path, 404);
+  await other.request('PATCH', path, 404, { revision: 1, name: 'Other' });
+  await other.request('GET', path + '/exports', 404);
+  await other.request('POST', path + '/exports', 404, event);
+  await other.request('DELETE', path, 404);
+  await owner.request('POST', '/auth/logout', 204);
+  await owner.request('POST', '/auth/login', 200, credentials('owner'));
+  assert.deepEqual((await owner.request('GET', path, 200)).data.document, document);
+  assert.equal((await owner.request('GET', '/projects', 200)).data[0].name, updated.name);
+  assert.equal((await owner.request('GET', path + '/exports', 200)).data[0].format, 'html');
+  await owner.request('DELETE', path, 204);
+  await owner.request('GET', path, 404);
+  assert.deepEqual((await owner.request('GET', '/exports', 200)).data, []);
+});

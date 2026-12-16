@@ -8,7 +8,9 @@ Implement incrementally, updating status as work is completed. `SPEC.md` defines
 - Define and document API contracts, authentication/session strategy, user, project and export-history schemas, asset storage, versioned project serialization, block content/style/layout model, registry, template categories and shared preview/export rendering. Resolve unclear major decisions before implementation.
 - **Acceptance:** A clean setup runs the documented development and verification commands; configuration uses placeholders and no secrets. Architecture supports new block types and template categories without major editor, persistence or export rewrites.
 
-## 2. Accounts and project services — Pending
+## 2. Accounts and project services — Complete
+
+The [API guide](docs/architecture.md) describes authentication, profiles, projects and export history. Automated tests cover isolated MongoDB persistence, session rotation and revocation, conflicting edits and access across accounts. The screens follow in Milestone 3.
 
 - Implement registration, login, logout, persistent sessions, protected routes and profile viewing/editing. Build user-owned project CRUD and export-history services with validation and authorization.
 - **Acceptance:** Users can manage their profile and projects across sessions; unauthenticated users and other users cannot read or modify private data. Invalid inputs and failed requests have clear responses; success, failure and authorization tests pass using isolated data.

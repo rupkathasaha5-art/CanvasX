@@ -1,17 +1,19 @@
 # CanvasX
 
-CanvasX is a planned single-page portfolio builder. This milestone provides a React/Vite/Tailwind frontend shell and an Express API health endpoint; authentication, storage, the editor and export are not implemented yet. See [SPEC.md](SPEC.md) for requirements, [PLAN.md](PLAN.md) for milestones and [architecture](docs/architecture.md) for planned contracts.
+CanvasX is a single-page portfolio builder in development. The Express API supports accounts, profiles, projects and export history. The React frontend still shows a placeholder. See [SPEC.md](SPEC.md), [PLAN.md](PLAN.md) and the [API and architecture guide](docs/architecture.md).
 
 ## Setup
 
-Install Node.js 22.12 or newer and npm. MongoDB will be required when persistence is implemented; the foundation does not connect to it. Run `npm ci` after obtaining the lockfile, copy `.env.example` to `.env`, and replace placeholders before implementing or using authentication. Never commit `.env`.
+1. Install Node.js 22.12 or newer and run `npm ci` in the project folder.
+2. If you don't already have a local `.env`, copy `.env.example` to `.env`. Replace the `SESSION_SECRET` placeholder with a private random value. Generate one locally with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Keep this value stable across restarts and never commit it.
+3. Run `npm run dev`. Open the URL printed by Vite. Visit `/api/health` on that same origin to check the proxy. The API uses `PORT` (default 3001).
 
-`PORT` controls the API port (default 3001); the Vite development proxy currently targets port 3001, so keep that value when using `npm run dev`. `MONGODB_URI` and `SESSION_SECRET` are reserved for later milestones and are not read yet. A production secret must be long, random and private.
+Leave `MONGODB_URI` empty for local development on a trusted machine. A MongoDB process runs on a random loopback port without database authentication and stores data under `~/.canvasx/mongo`. The initial download can be large (about 882 MB on Windows). Run one local API at a time. To use an existing MongoDB server, set `MONGODB_URI` to a database URL such as `mongodb://127.0.0.1:27017/canvasx`.
 
 ## Commands
 
 - `npm run dev` starts Vite and the API together; `npm run dev:web` and `npm run dev:api` run them separately.
-- `npm start` starts the API. The API currently exposes `GET /api/health` only.
+- `npm start` starts the API with a required `MONGODB_URI`. Production requires a separate private secret and HTTPS for secure cookies. TLS termination and deployment are future work.
 - `npm run lint`, `npm test`, and `npm run build` check the code, run isolated tests, and produce the frontend in `dist/`.
 
-On Windows PowerShell, use `npm.cmd` in place of `npm` if script execution policy blocks `npm.ps1`. Production deployment, API authentication and serving the built frontend are not configured yet.
+Tests use their own temporary MongoDB instance and ignore the development database. They need access to download MongoDB on the first run. On Windows PowerShell, use `npm.cmd` in place of `npm` if script execution policy blocks `npm.ps1`.

@@ -1,34 +1,34 @@
-# Architecture plan
+# API and architecture
 
-This document defines proposed contracts for later milestones, not implemented features. The browser holds editor state and calls an Express API; MongoDB via Mongoose stores users, projects and export records. Authorization must filter every project and asset operation by the authenticated owner, including nested resources.
+Express serves the API. Mongoose stores users, projects and export records. The session determines ownership for project and export queries, including nested routes. Editor, asset and download features are planned for later milestones.
 
 ## Identity and storage
 
-Use server-side, revocable sessions with a Mongo-backed session store. Send only an opaque session ID in an HttpOnly, SameSite cookie; require Secure in HTTPS production, regenerate on login, expire and revoke on logout, and protect state-changing requests against CSRF. Hash passwords with a maintained password hashing algorithm such as Argon2id. Store no credentials or secrets in the client or exports. Validate and rate-limit authentication endpoints.
+Passwords use Argon2id. Registration and login share a per-process limit of 20 unsuccessful attempts per IP per 15 minutes. Successful authentication rotates the session ID and sets a signed HttpOnly, SameSite=Lax cookie with a seven-day lifetime. Production enables Secure. Logout deletes the MongoDB session and clears the cookie.
 
-Planned collections (timestamps on all records):
+See [models.js](../server/models.js) for collection definitions and indexes. Users have a normalized unique email, private password hash, display name and bio. Project and export records include an owner, timestamps and a project revision. Future asset records will associate validated image metadata and storage references with their owner.
 
-- `User`: normalized unique email, password hash, display name and profile fields; never return the hash.
-- `Project`: owner ID indexed with project ID, name, versioned document, optional thumbnail reference, created/updated timestamps and revision for conflict detection.
-- `Export`: owner ID, project ID, creation time, format and optional stored artifact reference. Recheck ownership when downloading.
-- `Asset`: owner ID, media type, byte size and storage reference, plus dimensions where applicable. Validate MIME and file signatures, limits and ownership; do not trust file names. Use a storage adapter so local development and durable production storage can differ. Do not assume server-local files survive deployment.
+## HTTP API
 
-## Proposed HTTP API
+Use same-origin requests under `/api`. Send `X-CanvasX: 1` on every write, including logout and deletion. This CSRF defense depends on keeping cross-origin requests disabled. Use `Content-Type: application/json` for bodies (1 MB maximum). All routes except health, registration and login require the session cookie.
 
-All routes below are under `/api`; JSON requests and responses use a consistent error envelope `{ "error": { "code": "...", "message": "..." } }`. Validate input and return 400 for invalid requests, 401 for missing sessions, 404 for inaccessible resources, 409 for revision conflicts and 500 without internal details. Session cookies authenticate protected routes. The only current endpoint is `GET /health` returning `{ "status": "ok" }`.
-
-| Method and path | Proposed behavior |
+| Method and path | Request and result |
 | --- | --- |
-| POST /auth/register, /auth/login, /auth/logout | Create account, establish or revoke session |
-| GET, PATCH /me | Read or update own profile |
-| GET, POST /projects | List own projects or create one from blank/template document |
-| GET, PATCH, DELETE /projects/:id | Read, update with expected revision, or delete an owned project |
-| POST /assets | Validate and store an owned image; return an asset reference |
-| GET /assets/:id | Retrieve an owned asset |
-| GET, POST /projects/:id/exports | List or record successful exports for an owned project |
-| GET /exports/:id/download | Download an owned stored artifact if available |
+| GET /health | Returns `{"status":"ok"}` |
+| POST /auth/register | Email, password (8–128 characters) and `displayName` create an account and return the profile (201) |
+| POST /auth/login | `email` and `password` return the profile |
+| POST /auth/logout | Ends the session (204) |
+| GET, PATCH /me | Get the profile or edit `displayName` and/or `bio` (up to 2,000 characters) |
+| GET /projects | Returns summaries in descending modification order |
+| POST /projects | Supply `name` and optional `document` to create a project with revision zero (201) |
+| GET, PATCH /projects/:id | Read a project by `_id` or send its current `revision` with a new name and/or complete document. Returns the updated project with an incremented revision |
+| DELETE /projects/:id | Removes a project and its history (204) |
+| GET /exports | Lists the user's export history, newest first |
+| GET, POST /projects/:id/exports | List project history or record the current `revision` and `format` (`html` or `zip`) for an owned project (201) |
 
-Export records should only be created after a successful export and include an artifact reference only when durable storage is configured. The exact multipart and export-upload contracts must be finalized with the implementation and limits.
+Errors use `{"error":{"code":"…","message":"…"}}`. Expect 400 for invalid input, 401 for missing authentication, 403 for rejected writes, 404 for absent or inaccessible projects, 409 for email or revision conflicts, 413 for oversized requests and 429 for throttling. A stale save requires reloading and reconciling edits.
+
+Export events represent client-reported successes. The API checks ownership, revision and format. It cannot verify a browser download. File creation and artifact storage are future work. Project deletion and history cleanup use separate writes, so interruption can leave history records behind.
 
 ## Documents, blocks and rendering
 
