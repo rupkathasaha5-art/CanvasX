@@ -8,7 +8,9 @@ In production, [the Express server](../server/production.js) also serves the bui
 
 Passwords use Argon2id. Registration and login share a per-process limit of 20 unsuccessful attempts per IP per 15 minutes. Successful authentication rotates the session ID and sets a signed HttpOnly, SameSite=Lax cookie with a seven-day lifetime. Production enables Secure. Logout deletes the MongoDB session and clears the cookie.
 
-See [models.js](../server/models.js) for collection definitions and indexes. Users have a normalized unique email, private password hash, display name and bio. Project and export records include an owner, timestamps and a project revision. Each asset stores WebP bytes, an owner and a project ID. Replaced and removed images remain available for undo until the project is deleted.
+See [models.js](../server/models.js) for collection definitions and indexes. Users have a normalized unique email, private password hash, display name and bio. Project and export records include an owner, timestamps and a project revision. Assets store the owner and project ID with either WebP bytes or a Cloudinary public ID. Replaced and removed images remain available for undo until the project is deleted.
+
+With `CLOUDINARY_URL` configured, [the server adapter](../server/cloudinary.js) uploads authenticated WebP images. After verifying ownership the API fetches bytes via a signed URL, keeping credentials and URLs out of clients and exports. Deleting a project marks it as deleting, blocks new edits, then removes cloud assets in batches before removing local records. Retry deletion after a storage error. Cloudinary and MongoDB writes are not atomic, so an interrupted upload may leave an orphaned image.
 
 ## HTTP API
 

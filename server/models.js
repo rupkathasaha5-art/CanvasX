@@ -14,6 +14,7 @@ export function models(db) {
     owner,
     name: { type: String, required: true },
     revision: { type: Number, default: 0 },
+    deleting: { type: Boolean, select: false },
     document: { type: Schema.Types.Mixed, required: true },
   }, { ...options, minimize: false });
   project.index({ owner: 1, updatedAt: -1 });
@@ -32,7 +33,8 @@ export function models(db) {
   const asset = new Schema({
     owner,
     project: { type: Schema.Types.ObjectId, ref: 'Project', required: true },
-    bytes: { type: Buffer, required: true, select: false },
+    cloudinaryId: { type: String, match: /^canvasx\/[a-f0-9]{24}$/ },
+    bytes: { type: Buffer, required() { return !this.cloudinaryId; }, select: false },
   }, options);
   asset.index({ owner: 1, project: 1 });
 

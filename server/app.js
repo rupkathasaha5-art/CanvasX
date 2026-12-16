@@ -6,7 +6,7 @@ import { accounts, cookieName } from './accounts.js';
 import { projects } from './projects.js';
 import { productionMiddleware } from './production.js';
 
-export function createApp({ db, models, secret, production = false, vercel = false } = {}) {
+export function createApp({ db, models, secret, production = false, vercel = false, images = null } = {}) {
   const app = express();
   app.disable('x-powered-by');
   if (production) productionMiddleware(app, vercel);
@@ -31,7 +31,7 @@ export function createApp({ db, models, secret, production = false, vercel = fal
       resave: false,
       saveUninitialized: false,
       cookie: { httpOnly: true, sameSite: 'lax', secure: production, maxAge: 7 * 86400000 },
-    }), accounts(models), projects(models, vercel));
+    }), accounts(models), projects(models, vercel, images));
   }
   app.use((_req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found.' } }));
   app.use((err, _req, res, next) => {

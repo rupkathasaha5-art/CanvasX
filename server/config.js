@@ -1,3 +1,5 @@
+import { cloudinaryStorage } from './cloudinary.js';
+
 export function readConfig(env, dev = false) {
   const port = Number(env.PORT || 3001);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -12,5 +14,5 @@ export function readConfig(env, dev = false) {
   if (production && dev) throw new Error('Use npm start in production.');
   if (!uri && !dev) throw new Error('Set MONGODB_URI before starting the API.');
   if (uri && !/^mongodb(?:\+srv)?:\/\//.test(uri)) throw new Error('Invalid MONGODB_URI scheme.');
-  return { port, secret, production, uri };
+  return { port, secret, production, uri, images: cloudinaryStorage(env.CLOUDINARY_URL) };
 }

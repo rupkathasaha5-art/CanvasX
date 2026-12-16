@@ -60,3 +60,8 @@ The [CI workflow](.github/workflows/ci.yml) and [release guide](docs/release.md)
 
 - Serve the Vite build and Express API together with a free Atlas database and private runtime variables.
 - **Acceptance** – Confirm the free plans, HTTPS, API health, sign-in, project isolation, image upload, persistence, direct navigation, preview, offline export and logout on the hosted URL.
+
+## Cloudinary image storage — Live setup pending
+
+- Use authenticated Cloudinary storage for new uploads when configured. Preserve existing MongoDB images and offline exports.
+- **Acceptance** – Verify owner-only image access, optimized uploads, legacy reads, provider errors, retryable project cleanup and offline exports. Check a real upload and cleanup after configuring the production secret and deploying.

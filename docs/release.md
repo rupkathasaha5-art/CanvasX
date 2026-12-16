@@ -33,6 +33,14 @@ For personal, non-commercial use, select a [Hobby](https://vercel.com/docs/plans
 - Hosted uploads and optimized images have a 4 MiB cap to stay below the [function payload limit](https://vercel.com/docs/functions/limitations). The function reuses a small connection pool per instance. Login throttling is per instance. Monitor storage and free usage quotas.
 - Complete the hosted checks below before sharing the URL.
 
+## Cloudinary image storage
+
+1. In a dedicated Cloudinary product environment on the free plan, open [Settings → API Keys](https://cloudinary.com/documentation/developer_onboarding_faq_find_credentials). Fill in the API environment variable template privately. Its value has the form `cloudinary://<api_key>:<api_secret>@<cloud_name>`.
+2. Add the value to Vercel as a **Production Secret** named `CLOUDINARY_URL`. Do not paste the variable name into the value, prefix the key with `VITE_`, or share it with previews. Use a separate test environment for local Cloudinary testing.
+3. Deploy the revision containing the adapter. Upload a test photo, check its authenticated entry under the `canvasx/` public ID prefix, reload the project, verify offline export, then delete the test project and confirm cleanup. Monitor storage and delivery usage on the free plan.
+
+Keep access to the same Cloudinary product environment for the lifetime of its images. Missing credentials disable cloud reads and cleanup. Failed uploads return an error rather than silently storing another copy. If deletion stops partway, restore provider access and retry deletion from the dashboard. Previously stored MongoDB images require no migration.
+
 ## Self-hosted production configuration
 
 The supported topology is one Express process and an HTTPS reverse proxy on the same trusted host. The server binds to IPv4 loopback. A proxy on another machine or isolated container requires an explicit networking and proxy-trust design.

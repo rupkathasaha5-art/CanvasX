@@ -72,11 +72,11 @@ test('Vercel handler retries startup, reuses the pool and serves secure API requ
   assert.match((await upload.json()).error.message, /4 MB/);
 });
 
-function client(cookie = '') {
+function client(cookie = '', base) {
   return {
     get cookie() { return cookie; },
     async request(method, path, expected, body, headers = {}) {
-      const response = await fetch(url + path, {
+      const response = await fetch((base ?? url) + path, {
         method,
         headers: { cookie, 'X-CanvasX': '1', 'Content-Type': 'application/json', ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -92,6 +92,59 @@ function client(cookie = '') {
 }
 const password = randomBytes(16).toString('hex');
 const credentials = name => ({ email: name + '@example.com', password });
+
+test('private cloud uploads coexist with MongoDB assets and cleanup can be retried', async t => {
+  const files = new Map();
+  let offline = false, reads = 0;
+  function check() { if (offline) throw new Error('private provider detail'); }
+  const images = {
+    async upload(id, data) { check(); files.set(id, data); },
+    async read(id) { reads++; check(); return files.get(id); },
+    async remove(id) { check(); files.delete(id); },
+  };
+  const app = createApp({ ...database, secret, images }).listen(0, '127.0.0.1');
+  t.after(() => app.close());
+  await once(app, 'listening');
+  const base = 'http://127.0.0.1:' + app.address().port + '/api';
+  const owner = client('', base), other = client('', base);
+  for (const [user, name] of [[owner, 'cloud'], [other, 'outsider']]) {
+    await user.request('POST', '/auth/register', 201, { ...credentials(name), displayName: name });
+  }
+  const project = (await owner.request('POST', '/projects', 201, { name: 'Cloud' })).data._id;
+  const path = '/projects/' + project;
+  const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: 'blue' } }).png().toBuffer();
+  const upload = endpoint => fetch(endpoint + path + '/images', {
+    method: 'POST', headers: { cookie: owner.cookie, 'Content-Type': 'image/png', 'X-CanvasX': '1' }, body: png,
+  });
+  const get = (id, user = owner) => fetch(base + '/images/' + id, { headers: { cookie: user.cookie } });
+  const old = await (await upload(url)).json();
+  assert.equal((await get(old.id)).status, 200);
+  assert.equal(reads, 0);
+  offline = true;
+  const failure = await upload(base);
+  assert.equal(failure.status, 503);
+  assert.doesNotMatch(await failure.text(), /private provider detail/);
+  assert.equal(await database.models.Asset.countDocuments({ project }), 1);
+  offline = false;
+  const { id } = await (await upload(base)).json();
+  const stored = await database.models.Asset.findById(id).select('+bytes');
+  assert.equal(stored.bytes, undefined);
+  assert.equal(stored.cloudinaryId, 'canvasx/' + id);
+  assert.equal((await get(id, other)).status, 404);
+  assert.equal(reads, 0);
+  const image = await get(id);
+  assert.equal((await sharp(Buffer.from(await image.arrayBuffer())).metadata()).format, 'webp');
+  await other.request('DELETE', path, 404);
+  assert.equal(files.size, 1);
+  offline = true;
+  assert.equal((await get(id)).status, 503);
+  await owner.request('DELETE', path, 503);
+  assert.equal(files.size, 1);
+  offline = false;
+  await owner.request('DELETE', path, 204);
+  assert.equal(files.size, 0);
+  assert.equal(await database.models.Asset.countDocuments({ project }), 0);
+});
 
 test('uploaded images are validated, optimized, bound to their project and deleted with it', async () => {
   const owner = client();

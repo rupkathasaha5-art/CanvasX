@@ -6,9 +6,9 @@ export function vercelHandler(env, connect = connectDatabase) {
   // Concurrent cold requests share one connection pool. Retry failed starts.
   let pending;
   async function initialize() {
-    const { uri, secret } = readConfig({ ...env, NODE_ENV: 'production' });
+    const { uri, secret, images } = readConfig({ ...env, NODE_ENV: 'production' });
     const database = await connect(uri, false, 5);
-    return createApp({ ...database, secret, production: true, vercel: true });
+    return createApp({ ...database, secret, images, production: true, vercel: true });
   }
   return async function handler(req, res) {
     let app;
