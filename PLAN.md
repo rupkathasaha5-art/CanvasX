@@ -1,0 +1,40 @@
+# Implementation plan
+
+Implement incrementally, updating status as work is completed. `SPEC.md` defines the full feature requirements and acceptance criteria; each milestone also requires the applicable testing and review workflow in `AGENTS.md`.
+
+## 1. Foundation and architecture — Complete
+
+- Establish the specified frontend/backend stack, modular layout, environment configuration, `.gitignore`, `.env.example`, lockfiles and development, build, lint and test scripts. Inspect Git and remote configuration without changing existing work; follow the approval policy for any GitHub setup.
+- Define and document API contracts, authentication/session strategy, user, project and export-history schemas, asset storage, versioned project serialization, block content/style/layout model, registry, template categories and shared preview/export rendering. Resolve unclear major decisions before implementation.
+- **Acceptance:** A clean setup runs the documented development and verification commands; configuration uses placeholders and no secrets. Architecture supports new block types and template categories without major editor, persistence or export rewrites.
+
+## 2. Accounts and project services — Pending
+
+- Implement registration, login, logout, persistent sessions, protected routes and profile viewing/editing. Build user-owned project CRUD and export-history services with validation and authorization.
+- **Acceptance:** Users can manage their profile and projects across sessions; unauthenticated users and other users cannot read or modify private data. Invalid inputs and failed requests have clear responses; success, failure and authorization tests pass using isolated data.
+
+## 3. Application shell and dashboard — Pending
+
+- Build the responsive landing and authentication pages and a consistent application shell. Implement the dashboard, project creation, renaming, deletion confirmation, previews, timestamps, recent project and continue-editing flow.
+- **Acceptance:** Landing navigation and calls to action work; the dashboard shows profile, projects, recent project, export history and accurate statistics, with useful loading, error and empty states. Project actions persist and work across reloads.
+
+## 4. Block system, templates and canvas — Pending
+
+- Implement the extensible registry and six responsive blocks: hero, about, gallery, publications, contact and footer. Add blank and previewable academic/professor templates, including research interests, with editable supported blocks.
+- Build the editor layout and controls for adding, selecting, moving, resizing, reordering, duplicating and deleting blocks, with grid snapping, alignment guides, placement constraints and undo/redo.
+- **Acceptance:** A user can assemble and customize a complete professor portfolio; all six blocks and templates work responsively. Placement, resizing, snapping, alignment, selection and undo/redo work and are tested; unsupported placements and overflow are prevented. New blocks and template categories fit the documented architecture.
+
+## 5. Editing, images and persistence — Pending
+
+- Add inline rich text, typography, spacing, colors and links; support image import, validation, alt text, replacement, arrangement and resizing. Implement autosave, status, retry and restoration of serialized projects.
+- **Acceptance:** Changes appear immediately and content, formatting, images, publications, layout and styles survive reload and login. Invalid uploads are rejected clearly; save failures are visible and retryable. Tests cover image validation, autosave and restoration.
+
+## 6. Preview, accessibility and export — Pending
+
+- Provide desktop, tablet and mobile preview modes and actionable checks for missing alt text, detectable contrast and heading issues. Implement offline self-contained HTML export, with ZIP where needed, embedded assets and successful export history/downloads.
+- **Acceptance:** Preview hides editor controls and matches the exported responsive site. A downloaded export works offline with required assets, formatting, images and supported interactions; failures are clear. Accessibility warnings and keyboard controls work. Tests cover offline export and preview/export consistency.
+
+## 7. Integration, CI and release readiness — Pending
+
+- Complete end-to-end browser flows, security and accessibility review, responsive checks, documentation, production configuration and GitHub Actions using lockfiles and isolated services. Verify all SPEC.md acceptance criteria and address confirmed defects.
+- **Acceptance:** Applicable lint, type checks, tests, browser flows and production builds pass or uncompleted checks are reported. README documents setup, commands, architecture, block and template extension and export. No credentials appear in source or exports. Deployment or paid resources occur only with approval, followed by critical-flow verification.
