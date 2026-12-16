@@ -10,7 +10,7 @@
   font-family: var(--font-sans);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { background: #faf9fd; }
+body { background: #faf9fd; container-type: inline-size; }
 img, svg { display: block; max-width: 100%; height: auto; }
 h1, h2, h3 { text-wrap: balance; }
 h1, h2 { font-family: var(--font-serif); font-weight: 520; letter-spacing: -.045em; line-height: 1.13; }

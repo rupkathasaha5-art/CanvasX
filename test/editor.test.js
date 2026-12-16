@@ -3,8 +3,40 @@ import assert from 'node:assert/strict';
 import { history, instantiate, place, snap, templates } from '../src/editor/model.js';
 import { definitions, createBlock } from '../shared/blocks.js';
 import { newProject } from '../server/validation.js';
+import { grid, position, reorder } from '../src/editor/placement.js';
 
 const project = blocks => newProject.safeParse({ name: 'Academic', document: { schemaVersion: 1, blocks } });
+
+test('free placement snaps near edges, keeps independent heights and persists fractional offsets', () => {
+  const a = createBlock('about');
+  const b = createBlock('footer');
+  a.layout.width = b.layout.width = 6;
+  assert.deepEqual(grid([a,b]), { rows: [] });
+  const pair = position([a], b, [96], 495, 100, 1000);
+  assert.equal(pair[1].layout.offset, 6);
+  assert.equal(pair[1].layout.top, 96);
+  assert.deepEqual(grid(pair), { rows: ['2 / 4','3 / 4'], tracks: '96px 0px auto' });
+  const moved = position(pair, pair[1], [96,96], 210, 350, 1000);
+  assert.equal(moved[1].layout.offset, 2.52);
+  assert.deepEqual(grid(moved), { rows: ['2 / 3','3 / 4'], tracks: '96px minmax(254px,auto) auto' });
+  assert.deepEqual(project(moved).data.document.blocks, moved);
+  const swapped = reorder(moved, moved[1], 0);
+  assert.equal(swapped[0].id, b.id);
+  assert.equal(swapped[0].layout.top, 96);
+  assert.equal(a.layout.top, undefined);
+});
+
+test('free placement clamps to the canvas and rejects malformed saved coordinates', () => {
+  const item = createBlock('about');
+  item.layout.width = 5;
+  const [placed] = position([], item, [], 1300, -10, 900);
+  assert.equal(placed.layout.offset, 7);
+  assert.equal(placed.layout.top, 0);
+  for (const top of [-1, 1.5, '8', 10000001]) {
+    placed.layout.top = top;
+    assert.equal(project([placed]).success, false);
+  }
+});
 
 test('formatted fields allow structured text with safe links only', () => {
   const about = createBlock('about');

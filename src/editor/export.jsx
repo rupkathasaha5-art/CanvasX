@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { Section } from './Canvas.jsx';
+import { grid } from './placement.js';
 import { lookup } from './Blocks.jsx';
 import { validBlock, assetIds } from '../../shared/blocks.js';
 import styles from './standalone.css?inline';
@@ -55,7 +56,9 @@ export async function portfolioHTML(name, blocks) {
   main.className = 'sheet';
   const root = createRoot(main);
   try {
-    flushSync(() => root.render(blocks.map(block => <Section key={block.id} block={block}/>)));
+    const { tracks, rows } = grid(blocks);
+    if (tracks) main.style.setProperty('--tracks', tracks);
+    flushSync(() => root.render(blocks.map((block, i) => <Section key={block.id} block={block} row={rows[i]}/>)));
     const page = main.cloneNode(true);
     for (const img of page.querySelectorAll('img')) {
       const data = images.get(img.getAttribute('src'));

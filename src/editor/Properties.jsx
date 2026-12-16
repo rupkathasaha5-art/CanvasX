@@ -80,7 +80,7 @@ export function Properties({ block, index, count, update, move, duplicate, remov
       <details open><summary>Layout</summary>
         <label>Width · {layout.width}/12<input type="range" min="4" max="12" value={layout.width}
           onChange={e => changeLayout(snap(layout, +e.target.value, layout.offset))}/></label>
-        <label>Left offset · {layout.offset}<input type="range" min="0" max={12-layout.width} disabled={layout.width === 12}
+        <label>Left offset · {layout.offset}<input type="range" min="0" step="0.001" max={12-layout.width} disabled={layout.width === 12}
           value={layout.offset} onChange={e => changeLayout(snap(layout, layout.width, +e.target.value))}/></label>
         <label>Padding · {layout.padding}px<input type="range" min="8" max="80" step="4" value={layout.padding}
           onChange={e => changeLayout({ ...layout, padding: +e.target.value })}/></label>

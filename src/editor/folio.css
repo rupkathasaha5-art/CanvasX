@@ -22,7 +22,11 @@
 .folio-text a { display: inline; margin: 0; }
 .folio-photo { height: auto; border-radius: 8px; }
 .folio-images figure { min-width: 0; }
+.sheet { display: grid; grid-template-columns: minmax(0,1fr); align-content: start; align-items: start; }
+.sheet { grid-template-rows: var(--tracks,none); }
+.sheet > section { grid-column: 1; grid-row: var(--row,auto); }
 @container (max-width: 480px) {
-  .sheet > section { width: 100%; margin-left: 0; }
+  .sheet { grid-template-rows: none; }
+  .sheet > section { width: 100%; margin-left: 0; grid-row: auto; }
   .folio-hero { grid-template-columns: 1fr; gap: 12px; }
 }

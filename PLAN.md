@@ -50,3 +50,8 @@ The [CI workflow](.github/workflows/ci.yml) and [release guide](docs/release.md)
 
 - Complete end-to-end browser flows, security and accessibility review, responsive checks, documentation, production configuration and GitHub Actions using lockfiles and isolated services. Verify all SPEC.md acceptance criteria and address confirmed defects.
 - **Acceptance:** Applicable lint, type checks, tests, browser flows and production builds pass or uncompleted checks are reported. README documents setup, commands, architecture, block and template extension and export. No credentials appear in source or exports. Deployment or paid resources occur only with approval, followed by critical-flow verification.
+
+## Pre-deployment editor refinements — Complete locally
+
+- Allow two-dimensional placement with a live preview, alignment guides and a collapsible properties panel.
+- **Acceptance** – Sections can sit side by side, move independently and retain placement through save, undo, preview and export. Narrow screens stack sections. Selecting a section or using the toolbar icon restores the hidden panel.

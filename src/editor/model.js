@@ -16,7 +16,7 @@ export function instantiate(template) {
 
 export function snap(layout, width, offset) {
   const columns = Math.min(12, Math.max(4, Math.round(width)));
-  return { ...layout, width: columns, offset: Math.max(0, Math.min(12 - columns, Math.round(offset))) };
+  return { ...layout, width: columns, offset: Math.max(0, Math.min(12 - columns, +offset.toFixed(3))) };
 }
 
 // The destination is a gap in the original list, before removing the source.

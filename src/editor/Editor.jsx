@@ -1,11 +1,12 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { ArrowLeft, LayoutTemplate, Pencil, Redo2, Save, Undo2 } from 'lucide-react';
+import { ArrowLeft, LayoutTemplate, PanelRightClose, PanelRightOpen, Pencil, Redo2, Save, Undo2 } from 'lucide-react';
 import { createBlock } from '../../shared/blocks.js';
 import { FormatBar, textValue } from './RichText.jsx';
 import { useAutosave } from './useAutosave.js';
 import { registry, lookup } from './Blocks.jsx';
 import { history, place } from './model.js';
-import { Canvas } from './Canvas.jsx';
+import { reorder } from './placement.js';
+import { Canvas, startDrag } from './Canvas.jsx';
 import { Properties } from './Properties.jsx';
 import { Templates } from './Templates.jsx';
 import { Publishing } from './Publishing.jsx';
@@ -18,7 +19,8 @@ export function Editor({ project, rename, recorded, children }) {
   const [text, setText] = useState(null);
   const view = useRef(null);
   const [uploading, setUploading] = useState(false);
-  const select = id => { setSelected(id); setText(null); };
+  const [panel, setPanel] = useState(true);
+  const select = (id, open = true) => { setSelected(id); setText(null); if (open) setPanel(true); };
   const [templates, showTemplates] = useState(false);
   const { dirty, busy, error, save, revision } = useAutosave(project, blocks, dispatch);
   const drag = useRef(null);
@@ -50,7 +52,11 @@ export function Editor({ project, rename, recorded, children }) {
 
   function insert(type, gap, existing) {
     const item = existing || createBlock(type);
-    const next = place(blocks, item, gap);
+    const moving = blocks.includes(item);
+    if (!moving && block?.layout.top !== undefined) {
+      item.layout = { ...item.layout, top: block.layout.top };
+    }
+    const next = moving ? reorder(blocks, item, gap) : place(blocks, item, gap);
     if (next === blocks) return;
     change(next);
     select(item.id);
@@ -78,20 +84,24 @@ export function Editor({ project, rename, recorded, children }) {
       </div>
       <small role="status">{uploading ? 'Uploading…' : busy ? 'Saving…' : error ? 'Save failed' : dirty ? 'Unsaved changes' : 'Saved'}</small>
       <button className="btn" disabled={!dirty || busy || uploading} onClick={save}><Save/> {error ? 'Retry save' : 'Save'}</button>
+      <button aria-expanded={panel} aria-controls="properties" aria-label="Toggle properties"
+        title={panel ? 'Hide properties' : 'Show properties'} onClick={() => setPanel(!panel)}>
+        {panel ? <PanelRightClose/> : <PanelRightOpen/>}
+      </button>
       <Publishing project={project} blocks={blocks} revision={revision} canExport={!dirty && !busy}
         disabled={uploading} select={select} recorded={recorded}/>
     </div>
     {error && <p role="alert">{error}</p>}
     {editing.field && !uploading && <FormatBar key={selected + text.field} editing={editing}
       value={textValue(block.content[text.field], text.tag)}/>}
-    <div className="studio" inert={uploading}>
+    <div className={panel ? "studio" : "studio collapsed"} inert={uploading}>
       <aside className="library">
         <h2>Portfolio sections</h2>
         <button className="btn secondary" onClick={() => showTemplates(true)}><LayoutTemplate/> Templates</button>
         <div className="palette">{registry.map(({ type, name, Icon }) =>
           <button key={type} draggable disabled={blocks.length >= 500} aria-label={'Add ' + name}
-            onDragStart={e => { drag.current = { type }; e.dataTransfer.setData('text/plain', type); }}
-            onDragEnd={() => { drag.current = null; }}
+            onDragStart={e => startDrag(e, drag, createBlock(type))}
+            onDragEnd={() => { drag.current?.cancel?.(); drag.current = null; }}
             onClick={() => insert(type, index < 0 ? blocks.length : index + 1)}>
             <Icon/>{name}
           </button>)}</div>
@@ -101,11 +111,13 @@ export function Editor({ project, rename, recorded, children }) {
         </details>
       </aside>
       <div className="desk">
-        <Canvas blocks={blocks} selected={selected} select={select} insert={insert} drag={drag} editing={editing}
+        <Canvas blocks={blocks} selected={selected} select={select} insert={insert} drag={drag} change={change} editing={editing}
           update={update} openTemplates={() => showTemplates(true)}/>
       </div>
-      <aside className="inspector" key={selected} onBlur={() => dispatch('endGroup')}>
-        <h2>{lookup(block?.type)?.name || 'Properties'}</h2>
+      <aside id="properties" hidden={!panel} className="inspector" key={selected} onBlur={() => dispatch('endGroup')}>
+        <div className="bar"><h2>{lookup(block?.type)?.name || 'Properties'}</h2>
+          <button aria-label="Collapse properties" title="Collapse properties" onClick={() => setPanel(false)}><PanelRightClose/></button>
+        </div>
         <Properties block={block} count={blocks.length} index={index} update={update}
           media={{ projectId: project._id, setUploading }} editText={editing.start}
           move={gap => insert(null, gap, block)}

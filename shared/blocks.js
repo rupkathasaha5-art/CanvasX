@@ -115,6 +115,7 @@ export function validBlock({ type, content, style, layout }) {
     && (style.leading === undefined || [1.2,1.5,1.8,2].includes(style.leading))
     && color(style.color) && color(style.background) && ['left', 'center', 'right'].includes(style.align)
     && Number.isInteger(layout.width) && layout.width >= 4 && layout.width <= 12
-    && Number.isInteger(layout.offset) && layout.offset >= 0 && layout.offset + layout.width <= 12
+    && Number.isFinite(layout.offset) && layout.offset >= 0 && layout.offset + layout.width <= 12
+    && (layout.top === undefined || (Number.isInteger(layout.top) && layout.top >= 0 && layout.top <= 10000000))
     && Number.isInteger(layout.padding) && layout.padding >= 8 && layout.padding <= 80;
 }
