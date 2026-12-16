@@ -58,6 +58,25 @@
 .folio-images { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr)); gap: 14px; }
 .folio figcaption { margin-top: 6px; font-size: .87em; }
 .sheet .folio { pointer-events: none; }
+.folio[data-font=sans] { --family: var(--font-sans); }
+.folio[data-font=serif] { --family: var(--font-serif); }
+.folio[data-font=mono] { --family: var(--font-mono); }
+.folio[data-font], .folio[data-font] :is(h1,h2,h3) { font-family: var(--family); }
+.folio p { line-height: inherit; }
+.folio-text a { display: inline; margin: 0; }
+.canvas-block .folio-text { pointer-events: auto; cursor: text; min-height: 1em; display: block; }
+.canvas-block .folio-text:is(:hover,:focus-within) { outline: 1px dashed #8d6cf7; outline-offset: 2px; }
+.canvas-block .folio-text:empty::before { content: 'Add text'; opacity: .65; }
+.inline-host, .ProseMirror { display: block; min-height: 1em; white-space: pre-wrap; outline: none; }
+.ProseMirror { overflow-wrap: anywhere; }
+.format-bar, .format-bar form, .format-bar button { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.format-bar { justify-content: center; padding: 6px; background: #f7f5ff; border-block: 1px solid var(--line); font-size: 14px; }
+.format-bar input, .format-bar select { margin: 0; padding: 5px; width: auto; max-width: 100%; border: 1px solid var(--line); background: white; border-radius: 6px; }
+.image-controls { padding-block: 6px; }
+.image-controls input[type=file] { font-size: 12px; }
+.image-controls input::file-selector-button { cursor: pointer; color: var(--purple); font-weight: 650; margin-right: 6px; }
+.folio-photo { height: auto; border-radius: 8px; }
+.folio-images figure { min-width: 0; }
 .templates { margin: auto; width: min(820px,94vw); padding: 20px; border-radius: 18px; color: inherit; }
 .templates .bar { flex-wrap: wrap; gap: 6px; }
 .templates .bar h2 { margin: 0; }

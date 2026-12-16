@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Download, FileText, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { Editor } from './editor/Editor.jsx';
+const Editor = lazy(() => import('./editor/Editor.jsx').then(module => ({ default: module.Editor })));
 import { Brand } from './Brand.jsx';
 import { api } from './api.js';
 
@@ -119,9 +119,11 @@ export function Dashboard({ user, setUser, projectId }) {
   }
   const current = data?.projects[0];
   if (projectId && current && !error) return <>
-    <Editor project={current} rename={revision => edit('rename', { ...current, revision })}>
-      <History {...data}/>
-    </Editor>
+    <Suspense fallback={<p role="status">Loading editor…</p>}>
+      <Editor project={current} rename={revision => edit('rename', { ...current, revision })}>
+        <History {...data}/>
+      </Editor>
+    </Suspense>
     {dialog && <EditDialog {...dialog} user={user} close={() => setDialog(null)} saved={saved}/>}
   </>;
   return <div className="workspace">

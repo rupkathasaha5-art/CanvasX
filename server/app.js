@@ -38,7 +38,7 @@ export function createApp({ db, models, secret, production = false } = {}) {
       return res.status(409).json({ error: { code: 'EMAIL_TAKEN', message: 'Email is already registered.' } });
     }
     if (err.type === 'entity.too.large') {
-      return res.status(413).json({ error: { code: 'TOO_LARGE', message: 'Request exceeds 1 MB.' } });
+      return res.status(413).json({ error: { code: 'TOO_LARGE', message: 'Upload exceeds the size limit (5 MB per image, 1 MB per document).' } });
     }
     if (err.status >= 400 && err.status < 500) {
       return res.status(err.status).json({ error: { code: 'BAD_REQUEST', message: 'Invalid request.' } });

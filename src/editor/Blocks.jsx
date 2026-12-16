@@ -1,7 +1,11 @@
 import { BookOpen, Contact, IdCard, Images, PanelBottom, UserRound } from 'lucide-react';
 import { definitions, safeLink } from '../../shared/blocks.js';
+import { Text } from './RichText.jsx';
 
-function Art({ scene }) {
+function Art({ scene, photo }) {
+  if (photo) return <img src={'/api/images/' + photo.id} alt={photo.alt} draggable={false}
+    className="folio-photo" style={{ width: photo.width + '%',
+      marginLeft: photo.align === 'left' ? 0 : 'auto', marginRight: photo.align === 'right' ? 0 : 'auto' }}/>;
   if (scene === 'None') return null;
   return <svg className="folio-art" viewBox="0 0 320 240" role="img" aria-label={scene}>
     {scene === 'Orbit' ? <>
@@ -27,30 +31,33 @@ function Links({ items }) {
     ? <a key={index} href={url}>{label || url}</a> : <span key={index}>{label}</span>);
 }
 
-function Hero({ name, title, introduction, illustration, buttons }) {
+function Hero({ name, title, introduction, illustration, photo, buttons }) {
   return <div className="folio-hero"><div>
-    <small>{title}</small><h1>{name}</h1><p>{introduction}</p><Links items={buttons}/>
-  </div><Art scene={illustration}/></div>;
+    <Text tag="small" field="title">{title}</Text><Text tag="h1" field="name">{name}</Text>
+    <Text field="introduction">{introduction}</Text><Links items={buttons}/>
+  </div><Art scene={illustration} photo={photo}/></div>;
 }
 function About({ heading, biography, education, experience, researchInterests }) {
-  return <><h2>{heading}</h2><p>{biography}</p>
-    {Object.entries({ Education: education, Experience: experience, 'Research interests': researchInterests })
-      .map(([label, value]) => value && <p key={label}><strong>{label}</strong><br/>{value}</p>)}</>;
+  return <><Text tag="h2" field="heading">{heading}</Text><Text field="biography">{biography}</Text>
+    {Object.entries({ education, experience, researchInterests })
+      .map(([key, value]) => value && <div key={key} className="mt-4"><strong>
+        {{ education: 'Education', experience: 'Experience', researchInterests: 'Research interests' }[key]}
+      </strong><Text field={key}>{value}</Text></div>)}</>;
 }
 function Publications({ heading, publications }) {
-  return <><h2>{heading}</h2>{publications.map((item, i) =>
+  return <><Text tag="h2" field="heading">{heading}</Text>{publications.map((item, i) =>
     <article key={i}><strong>{safeLink(item.url) ? <a href={item.url}>{item.title}</a> : item.title}</strong>
       <p>{[item.authors, item.venue, item.year].filter(Boolean).join(' · ')}</p></article>)}</>;
 }
 function Gallery({ heading, images }) {
-  return <><h2>{heading}</h2><div className="folio-images">{images.map((image, i) =>
-    <figure key={i}><Art scene={image.illustration}/><figcaption>{image.caption}</figcaption></figure>)}</div></>;
+  return <><Text tag="h2" field="heading">{heading}</Text><div className="folio-images">{images.map((image, i) =>
+    <figure key={i}><Art scene={image.illustration} photo={image.photo}/><figcaption>{image.caption}</figcaption></figure>)}</div></>;
 }
 function ContactInfo({ heading, email, links }) {
-  return <><h2>{heading}</h2>{email && <a href={'mailto:' + email}>{email}</a>}<Links items={links}/></>;
+  return <><Text tag="h2" field="heading">{heading}</Text>{email && <a href={'mailto:' + email}>{email}</a>}<Links items={links}/></>;
 }
 function Footer({ organization, copyright, links }) {
-  return <><strong>{organization}</strong><p>{copyright}</p><Links items={links}/></>;
+  return <><Text field="organization">{organization}</Text><Text field="copyright">{copyright}</Text><Links items={links}/></>;
 }
 
 export const registry = Object.entries({ hero: [Hero, IdCard], about: [About, UserRound],
@@ -63,8 +70,8 @@ export const lookup = type => registry.find(item => item.type === type);
 export function Block({ block }) {
   const View = lookup(block.type)?.View;
   if (!View) return <p>Unsupported section: {block.type}</p>;
-  const { color, background, align } = block.style;
-  return <div className="folio" inert style={{ color, backgroundColor: background, textAlign: align,
+  const { color, background, align, font, leading } = block.style;
+  return <div className="folio" data-font={font} style={{ color, backgroundColor: background, textAlign: align, lineHeight: leading,
     padding: `min(${block.layout.padding}px, 8cqi)` }}>
     <View {...block.content}/>
   </div>;

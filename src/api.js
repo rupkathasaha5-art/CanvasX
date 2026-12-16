@@ -1,8 +1,8 @@
 export async function api(path, method = 'GET', body, signal) {
   const response = await fetch('/api' + path, {
     method, signal,
-    headers: { 'Content-Type': 'application/json', 'X-CanvasX': '1' },
-    body: JSON.stringify(body),
+    headers: { 'Content-Type': body instanceof File ? body.type : 'application/json', 'X-CanvasX': '1' },
+    body: body instanceof File ? body : JSON.stringify(body),
   });
   if (response.status === 204) return;
   const data = await response.json().catch(() => null);

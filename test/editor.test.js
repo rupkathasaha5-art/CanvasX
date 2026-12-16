@@ -6,6 +6,18 @@ import { newProject } from '../server/validation.js';
 
 const project = blocks => newProject.safeParse({ name: 'Academic', document: { schemaVersion: 1, blocks } });
 
+test('formatted fields allow structured text with safe links only', () => {
+  const about = createBlock('about');
+  const run = { text: 'Lab website', italic: true, link: 'https://example.org' };
+  about.content.biography = { tag: 'p', size: 16, runs: [run] };
+  assert.deepEqual(project([about]).data.document.blocks, [about]);
+  run.link = 'javascript:alert(1)';
+  assert.equal(project([about]).success, false);
+  delete run.link;
+  about.content.biography.tag = 'script';
+  assert.equal(project([about]).success, false);
+});
+
 test('templates produce independent, serializable blocks accepted by the project API', () => {
   for (const template of templates) {
     const blocks = instantiate(template);

@@ -3,11 +3,12 @@ import interact from 'interactjs';
 import { GripVertical, Plus } from 'lucide-react';
 import { Block, lookup } from './Blocks.jsx';
 import { snap } from './model.js';
+import { Editing } from './RichText.jsx';
 
-export function Section({ block, children, ...props }) {
+export function Section({ block, children, editing, ...props }) {
   const layout = lookup(block.type) ? block.layout : { offset: 0, width: 12 };
   return <section style={{ '--offset': layout.offset, '--width': layout.width }} {...props}>
-    <Block block={block}/>{children}
+    <Editing.Provider value={editing}><Block block={block}/></Editing.Provider>{children}
   </section>;
 }
 
@@ -40,7 +41,7 @@ function Resize({ block, resize, guide }) {
   return <span className="resize" ref={handle} title="Drag to resize" aria-hidden="true"/>;
 }
 
-export function Canvas({ blocks, selected, select, insert, drag, update, openTemplates }) {
+export function Canvas({ blocks, selected, select, insert, drag, update, openTemplates, editing }) {
   const [gap, setGap] = useState(null);
   const [preview, setPreview] = useState(null);
   const [guides, setGuides] = useState(false);
@@ -89,6 +90,8 @@ export function Canvas({ blocks, selected, select, insert, drag, update, openTem
       const active = selected === block.id;
       const name = lookup(block.type)?.name || block.type;
       return <Section key={block.id} block={active && preview ? { ...block, layout: preview } : block}
+        editing={{ ...editing, field: active ? editing.field : null,
+          start: (field, tag) => { select(block.id); editing.start(field, tag); } }}
         className={'canvas-block' + (active ? ' active' : '') + (gap === i ? ' before' : '')}
         tabIndex={0} aria-label={name + ' section'}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(block.id); } }}

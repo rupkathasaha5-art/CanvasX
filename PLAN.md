@@ -30,7 +30,9 @@ The canvas supports six section types, blank projects, Professor and Research pr
 - Build the editor layout and controls for adding, selecting, moving, resizing, reordering, duplicating and deleting blocks, with grid snapping, alignment guides, placement constraints and undo/redo.
 - **Acceptance:** A user can assemble and customize a complete professor portfolio; all six blocks and templates work responsively. Placement, resizing, snapping, alignment, selection and undo/redo work and are tested; unsupported placements and overflow are prevented. New blocks and template categories fit the documented architecture.
 
-## 5. Editing, images and persistence — Pending
+## 5. Editing, images and persistence — Complete
+
+The editor now supports inline formatted text, typography controls, project-owned hero and gallery images, autosave and retry. Chrome tests verify formatting, gallery ordering, replacement, restoration after login and edits made during a delayed save. Offline asset packaging follows in Milestone 6.
 
 - Add inline rich text, typography, spacing, colors and links; support image import, validation, alt text, replacement, arrangement and resizing. Implement autosave, status, retry and restoration of serialized projects.
 - **Acceptance:** Changes appear immediately and content, formatting, images, publications, layout and styles survive reload and login. Invalid uploads are rejected clearly; save failures are visible and retryable. Tests cover image validation, autosave and restoration.

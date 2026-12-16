@@ -1,4 +1,6 @@
-import { Router } from 'express';
+import { Router, raw } from 'express';
+import sharp from 'sharp';
+import { assetIds, imageTypes, imageLimit } from '../shared/blocks.js';
 import { exportEvent, newProject, objectId, updateProject } from './validation.js';
 
 function missing(res) {
@@ -9,7 +11,7 @@ function conflict(res) {
   return res.status(409).json({ error: { code: 'STALE_REVISION', message: 'Reload the latest project and try again.' } });
 }
 
-export function projects({ Project, Export }) {
+export function projects({ Project, Export, Asset }) {
   const router = Router();
   router.param('id', (req, res, next, id) => {
     req.projectFilter = { _id: objectId.parse(id), owner: req.user._id };
@@ -28,6 +30,7 @@ export function projects({ Project, Export }) {
   });
   router.post('/projects', async (req, res) => {
     const values = newProject.parse(req.body);
+    if (assetIds(values.document.blocks).length) return missingImage(res);
     const project = await Project.create({ ...values, owner: req.user._id });
     res.status(201).json(project);
   });
@@ -38,6 +41,10 @@ export function projects({ Project, Export }) {
   });
   router.patch('/projects/:id', async (req, res) => {
     const { revision, ...changes } = updateProject.parse(req.body);
+    const ids = assetIds(changes.document?.blocks || []);
+    if (ids.length && await Asset.countDocuments({
+      _id: { $in: ids }, owner: req.user._id, project: req.params.id,
+    }) !== ids.length) return missingImage(res);
     const project = await Project.findOneAndUpdate(
       { ...req.projectFilter, revision },
       { $set: changes, $inc: { revision: 1 } },
@@ -51,7 +58,34 @@ export function projects({ Project, Export }) {
     const deleted = await Project.findOneAndDelete(req.projectFilter);
     if (!deleted) return missing(res);
     await Export.deleteMany({ owner: req.user._id, project: deleted._id });
+    await Asset.deleteMany({ owner: req.user._id, project: deleted._id });
     res.sendStatus(204);
+  });
+
+  function missingImage(res) {
+    return res.status(400).json({ error: { code: 'INVALID_IMAGE', message: 'This image is unavailable for this project.' } });
+  }
+
+  router.post('/projects/:id/images', raw({ type: imageTypes, limit: imageLimit, inflate: false }), async (req, res) => {
+    if (!await Project.exists(req.projectFilter)) return missing(res);
+    let bytes;
+    try {
+      if (!Buffer.isBuffer(req.body) || !req.body.length) return missingImage(res);
+      const image = sharp(req.body, { limitInputPixels: 25000000 });
+      const { format, pages } = await image.metadata();
+      if (pages > 1 || !imageTypes.includes('image/' + format) || !req.is('image/' + format)) return missingImage(res);
+      bytes = await image.rotate().resize(2048, 2048, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 88 }).toBuffer();
+    } catch {
+      return res.status(400).json({ error: { code: 'INVALID_IMAGE', message: 'Choose a valid JPEG, PNG or WebP up to 25 megapixels.' } });
+    }
+    const asset = await Asset.create({ owner: req.user._id, project: req.params.id, bytes });
+    res.status(201).json({ id: asset.id });
+  });
+  router.get('/images/:assetId', async (req, res) => {
+    const asset = await Asset.findOne({ _id: objectId.parse(req.params.assetId), owner: req.user._id }).select('+bytes');
+    if (!asset) return res.sendStatus(404);
+    res.set('X-Content-Type-Options', 'nosniff').type('image/webp').send(Buffer.from(asset.bytes));
   });
 
   router.get('/exports', async (req, res) => {

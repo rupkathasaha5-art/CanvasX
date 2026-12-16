@@ -5,6 +5,8 @@ import { once } from 'node:events';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import { createApp } from '../server/app.js';
 import { connectDatabase } from '../server/database.js';
+import sharp from 'sharp';
+import { createBlock, imageLimit } from '../shared/blocks.js';
 
 let mongo, database, server, url;
 const secret = randomBytes(32).toString('hex');
@@ -51,6 +53,40 @@ function client(cookie = '') {
 }
 const password = randomBytes(16).toString('hex');
 const credentials = name => ({ email: name + '@example.com', password });
+
+test('uploaded images are validated, optimized, bound to their project and deleted with it', async () => {
+  const owner = client();
+  const stranger = client();
+  await owner.request('POST', '/auth/register', 201, { ...credentials('images'), displayName: 'Images' });
+  await stranger.request('POST', '/auth/register', 201, { ...credentials('visitor'), displayName: 'Visitor' });
+  const path = async user => '/projects/' + (await user.request('POST', '/projects', 201, { name: 'Photos' })).data._id;
+  const project = await path(owner);
+  const upload = (body, type = 'image/png', cookie = owner.cookie) => fetch(url + project + '/images', {
+    method: 'POST', headers: { cookie, 'Content-Type': type, 'X-CanvasX': '1' }, body,
+  });
+  const png = await sharp({ create: { width: 2200, height: 160, channels: 3, background: '#559944' } }).png().toBuffer();
+  assert.equal((await upload(png, 'image/png', stranger.cookie)).status, 404);
+  assert.equal((await upload(png, 'image/png', '')).status, 401);
+  assert.equal((await upload('invalid')).status, 400);
+  assert.equal((await upload(png, 'image/jpeg')).status, 400);
+  assert.equal((await upload(Buffer.alloc(imageLimit + 1))).status, 413);
+  const response = await upload(png);
+  assert.equal(response.status, 201);
+  const { id } = await response.json();
+  const image = user => fetch(url + '/images/' + id, { headers: { cookie: user.cookie } });
+  assert.equal((await image(stranger)).status, 404);
+  const result = await image(owner);
+  assert.equal(result.headers.get('content-type'), 'image/webp');
+  assert.equal((await sharp(Buffer.from(await result.arrayBuffer())).metadata()).width, 2048);
+  const hero = createBlock('hero');
+  hero.content.photo = { id, width: 80, alt: 'Forest', align: 'center' };
+  const edit = { revision: 0, document: { schemaVersion: 1, blocks: [hero] } };
+  await stranger.request('PATCH', await path(stranger), 400, edit);
+  await owner.request('PATCH', await path(owner), 400, edit);
+  await owner.request('PATCH', project, 200, edit);
+  await owner.request('DELETE', project, 204);
+  assert.equal((await image(owner)).status, 404);
+});
 
 test('registration, profile, session persistence, rotation and revocation', async () => {
   const user = client();

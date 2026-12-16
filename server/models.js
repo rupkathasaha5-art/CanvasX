@@ -27,9 +27,17 @@ export function models(db) {
   history.index({ owner: 1, project: 1, createdAt: -1 });
   history.index({ owner: 1, createdAt: -1 });
 
+  const asset = new Schema({
+    owner,
+    project: { type: Schema.Types.ObjectId, ref: 'Project', required: true },
+    bytes: { type: Buffer, required: true, select: false },
+  }, options);
+  asset.index({ owner: 1, project: 1 });
+
   return {
     User: db.model('User', user),
     Project: db.model('Project', project),
     Export: db.model('Export', history),
+    Asset: db.model('Asset', asset),
   };
 }

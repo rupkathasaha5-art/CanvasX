@@ -1,7 +1,8 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { ArrowLeft, LayoutTemplate, Pencil, Redo2, Save, Undo2 } from 'lucide-react';
-import { createBlock, validBlock } from '../../shared/blocks.js';
-import { api } from '../api.js';
+import { createBlock } from '../../shared/blocks.js';
+import { FormatBar, textValue } from './RichText.jsx';
+import { useAutosave } from './useAutosave.js';
 import { registry, lookup } from './Blocks.jsx';
 import { history, place } from './model.js';
 import { Canvas } from './Canvas.jsx';
@@ -12,19 +13,18 @@ import './editor.css';
 export function Editor({ project, rename, children }) {
   const [{ past, blocks, future }, dispatch] = useReducer(history,
     { past: [], blocks: project.document.blocks, future: [] });
-  const [selected, select] = useState(blocks[0]?.id);
+  const [selected, setSelected] = useState(blocks[0]?.id);
+  const [text, setText] = useState(null);
+  const view = useRef(null);
+  const [uploading, setUploading] = useState(false);
+  const select = id => { setSelected(id); setText(null); };
   const [templates, showTemplates] = useState(false);
-  const [saved, setSaved] = useState(project.document.blocks);
-  const [revision, setRevision] = useState(project.revision);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const { dirty, busy, error, save, revision } = useAutosave(project, blocks, dispatch);
   const drag = useRef(null);
-  const dirty = blocks !== saved;
   const index = blocks.findIndex(item => item.id === selected);
   const block = blocks[index];
   const change = (next, group) => {
     dispatch({ blocks: next, group, startGroup: !dirty });
-    setError('');
   };
   useEffect(() => {
     function warn(event) {
@@ -32,21 +32,20 @@ export function Editor({ project, rename, children }) {
       event.returnValue = true;
     }
     function shortcut(event) {
-      if (templates || !(event.ctrlKey || event.metaKey) || event.target.closest('input,textarea,select,dialog')) return;
+      if (uploading || templates || !(event.ctrlKey || event.metaKey) || event.target.closest('input,textarea,select,dialog')) return;
       const key = event.key.toLowerCase();
       if (key === 'z' || key === 'y') {
         event.preventDefault();
         dispatch(key === 'y' || event.shiftKey ? 'redo' : 'undo');
-        setError('');
       }
     }
-    if (dirty) window.addEventListener('beforeunload', warn);
+    if (dirty || busy || uploading) window.addEventListener('beforeunload', warn);
     window.addEventListener('keydown', shortcut);
     return () => {
       window.removeEventListener('beforeunload', warn);
       window.removeEventListener('keydown', shortcut);
     };
-  }, [dirty, templates]);
+  }, [dirty, busy, uploading, templates]);
 
   function insert(type, gap, existing) {
     const item = existing || createBlock(type);
@@ -60,42 +59,29 @@ export function Editor({ project, rename, children }) {
     change(blocks.map(item => item === block ? { ...item, ...values } : item),
       group && selected + ':' + group);
   }
-  async function save() {
-    const invalid = blocks.find(item => !validBlock(item));
-    if (invalid) {
-      select(invalid.id);
-      setError('Check the selected section’s email, links and layout.');
-      return;
-    }
-    setBusy(true);
-    dispatch('endGroup');
-    setError('');
-    try {
-      const result = await api('/projects/' + project._id, 'PATCH',
-        { revision, document: { schemaVersion: 1, blocks } });
-      setRevision(result.revision);
-      setSaved(blocks);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const editing = {
+    field: block && text?.field, view,
+    start: (field, tag) => setText({ field, tag }),
+    close: () => { setText(null); dispatch('endGroup'); },
+    change: (value, group) => update({ content: { ...block.content, [text.field]: value } }, group && text.field),
+  };
   return <main className="editor">
     <div className="editor-top">
       <a className="row" href="/dashboard"><ArrowLeft/> All projects</a>
       <strong title={project.name}>{project.name}</strong>
-      <button aria-label="Rename project" disabled={dirty || busy} title={dirty ? 'Save your changes before renaming' : 'Rename project'}
+      <button aria-label="Rename project" disabled={dirty || busy || uploading} title={dirty ? 'Save your changes before renaming' : 'Rename project'}
         onClick={() => rename(revision)}><Pencil/></button>
       <div className="tools">
-        <button aria-label="Undo" title="Undo" disabled={!past.length} onClick={() => { dispatch('undo'); setError(''); }}><Undo2/></button>
-        <button aria-label="Redo" title="Redo" disabled={!future.length} onClick={() => { dispatch('redo'); setError(''); }}><Redo2/></button>
+        <button aria-label="Undo" title="Undo" disabled={uploading || !past.length} onClick={() => dispatch('undo')}><Undo2/></button>
+        <button aria-label="Redo" title="Redo" disabled={uploading || !future.length} onClick={() => dispatch('redo')}><Redo2/></button>
       </div>
-      <small role="status">{busy ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}</small>
-      <button className="btn" disabled={!dirty || busy} onClick={save}><Save/> Save</button>
+      <small role="status">{uploading ? 'Uploading…' : busy ? 'Saving…' : error ? 'Save failed' : dirty ? 'Unsaved changes' : 'Saved'}</small>
+      <button className="btn" disabled={!dirty || busy || uploading} onClick={save}><Save/> {error ? 'Retry save' : 'Save'}</button>
     </div>
     {error && <p role="alert">{error}</p>}
-    <div className="studio">
+    {editing.field && !uploading && <FormatBar key={selected + text.field} editing={editing}
+      value={textValue(block.content[text.field], text.tag)}/>}
+    <div className="studio" inert={uploading}>
       <aside className="library">
         <h2>Portfolio sections</h2>
         <button className="btn secondary" onClick={() => showTemplates(true)}><LayoutTemplate/> Templates</button>
@@ -106,18 +92,19 @@ export function Editor({ project, rename, children }) {
             onClick={() => insert(type, index < 0 ? blocks.length : index + 1)}>
             <Icon/>{name}
           </button>)}</div>
-        <small>{blocks.length >= 500 ? 'Section limit reached.' : 'Drag onto the page or click to insert after the selection.'}</small>
+        <small>{blocks.length >= 500 ? 'Section limit reached.' : 'Drag or click to add a section. Click a heading or paragraph to format it.'}</small>
         <details><summary>Project details</summary>
           <small>Created {new Date(project.createdAt).toLocaleDateString()}</small>{children}
         </details>
       </aside>
       <div className="desk">
-        <Canvas blocks={blocks} selected={selected} select={select} insert={insert} drag={drag}
+        <Canvas blocks={blocks} selected={selected} select={select} insert={insert} drag={drag} editing={editing}
           update={update} openTemplates={() => showTemplates(true)}/>
       </div>
       <aside className="inspector" key={selected} onBlur={() => dispatch('endGroup')}>
         <h2>{lookup(block?.type)?.name || 'Properties'}</h2>
         <Properties block={block} count={blocks.length} index={index} update={update}
+          media={{ projectId: project._id, setUploading }} editText={editing.start}
           move={gap => insert(null, gap, block)}
           duplicate={() => insert(null, index+1, { ...block, id: crypto.randomUUID() })}
           remove={() => {

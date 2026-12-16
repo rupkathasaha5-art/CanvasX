@@ -5,9 +5,10 @@ CanvasX is a single-page portfolio builder in development. Browse examples at `/
 ## Build a portfolio
 
 1. Open a project. Start blank or preview a Professor or Research profile under Templates. Applying a template replaces the current sections and can be undone.
-2. Click a block to insert it after the selection, or drag it onto the page. Select a section to edit content, links, colors and spacing. The gallery uses built-in illustrations until uploads are available.
+2. Click a block to insert it after the selection, or drag it onto the page. Click a heading or paragraph to edit it directly. Select text for bold, italic, underline or a link. Set the text style and font size in the formatting bar, then select Done. The inspector controls the section typeface, line spacing, colors and padding.
 3. Drag the section label to reorder or shift the section. Drag the right edge handle to resize. The inspector also provides move buttons, width and offset sliders, duplication and deletion. Narrow canvases display sections at full width.
-4. Undo or redo with the toolbar, Ctrl/Cmd+Z or Ctrl/Cmd+Shift+Z outside text fields. Use **Save** before leaving. Autosave, inline rich text and downloads are planned for later milestones.
+4. In a Hero or Gallery section, choose **Upload image**. Use a static JPEG, PNG or WebP up to 5 MB and 25 megapixels. Add alternative text, then use the width slider and alignment menu. Gallery arrows move an image with its caption. Replacing an image clears the previous alternative text.
+5. Use the toolbar to undo and redo. The editor saves automatically after a short pause. **Save** sends changes immediately. Wait for **Saved** before leaving. If a save fails, keep the tab open, correct any invalid fields or restore connectivity, then choose **Retry save**. For a revision conflict, copy unsaved work before reloading the newer project. Website downloads are planned for Milestone 6.
 
 ## Setup
 

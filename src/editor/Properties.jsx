@@ -1,9 +1,10 @@
 import { ArrowDown, ArrowUp, Copy, Trash2 } from 'lucide-react';
-import { illustrations, safeLink } from '../../shared/blocks.js';
+import { safeLink } from '../../shared/blocks.js';
+import { ImageInput } from './ImageInput.jsx';
 import { lookup } from './Blocks.jsx';
 import { snap } from './model.js';
 
-function Fields({ values, defaults, change }) {
+function Fields({ values, defaults, change, media, editText }) {
   return Object.entries(values).map(([key, value]) => {
     const label = key === 'url' ? 'URL' : (key[0].toUpperCase() + key.slice(1)).replace(/[A-Z]/g, ' $&').trim();
     const set = (next, group) => change({ ...values, [key]: next }, group);
@@ -22,24 +23,27 @@ function Fields({ values, defaults, change }) {
             <button disabled={i === value.length-1} aria-label={'Move ' + itemName + ' down'} onClick={() => move(i,1)}><ArrowDown/></button>
             <button aria-label={'Remove ' + itemName} onClick={() => set(value.filter((_, n) => n !== i))}><Trash2/></button>
           </div>
-          <Fields values={item} defaults={defaults[key][0]} change={(next, group) =>
+          <Fields values={item} media={media} defaults={defaults[key][0]} change={(next, group) =>
             set(value.map((old, n) => n === i ? next : old), group && key+i+group)}/>
         </div>)}
         <button className="link" disabled={value.length >= 100} onClick={() => set([...value, { ...defaults[key][0] }])}>+ Add {itemName}</button>
       </fieldset>;
     }
+    if (key === 'photo') return null;
+    if (key === 'illustration') return <ImageInput key={key} values={values} change={change} {...media}/>;
+    if (typeof value === 'object') return <button key={key} className="link block" onClick={() => editText(key, value.tag)}>
+      Edit {label} on canvas
+    </button>;
     const Input = ['introduction','biography','experience','researchInterests'].includes(key) ? 'textarea' : 'input';
     return <label key={key}>{label}
-      {key === 'illustration' ? <select value={value} onChange={e => set(e.target.value)}>
-        {illustrations.map(name => <option key={name}>{name}</option>)}</select>
-        : <Input aria-label={label} aria-invalid={key === 'url' && !!value && !safeLink(value)}
-          maxLength={4000} value={value} onChange={e => set(e.target.value, key)}/>}
+      <Input aria-label={label} aria-invalid={key === 'url' && !!value && !safeLink(value)}
+        maxLength={4000} value={value} onChange={e => set(e.target.value, key)}/>
       {key === 'url' && value && !safeLink(value) && <small>Use https://, http:// or mailto:</small>}
     </label>;
   });
 }
 
-export function Properties({ block, index, count, update, move, duplicate, remove }) {
+export function Properties({ block, index, count, update, move, duplicate, remove, media, editText }) {
   if (!block) return <p>Select a section to edit its content and layout.</p>;
   const def = lookup(block.type);
   const { layout, style } = block;
@@ -53,9 +57,21 @@ export function Properties({ block, index, count, update, move, duplicate, remov
     </div>
     {def && <>
       <details open><summary>Content</summary>
-        <Fields values={block.content} defaults={def.content} change={(content, group) => update({ content }, group)}/>
+        <Fields values={block.content} defaults={def.content} media={media} editText={editText}
+          change={(content, group) => update({ content }, group)}/>
       </details>
       <details open><summary>Appearance</summary>
+        <label>Typeface<select value={style.font || ''} onChange={e => {
+          const next = { ...style, font: e.target.value };
+          if (!next.font) delete next.font;
+          update({ style: next });
+        }}>
+          <option value="">Template default</option><option value="sans">Space Grotesk</option>
+          <option value="serif">Fraunces</option><option value="mono">Monospace</option>
+        </select></label>
+        <label>Line spacing<select value={style.leading ?? 1.5} onChange={e => update({ style: { ...style, leading: +e.target.value } })}>
+          {[1.2,1.5,1.8,2].map(n => <option key={n}>{n}</option>)}
+        </select></label>
         {['color','background'].map(key => <label className="bar" key={key}>{key === 'color' ? 'Text color' : 'Background'}
           <input type="color" value={style[key]} onChange={e => update({ style: { ...style, [key]: e.target.value } }, key)}/></label>)}
         <label>Text alignment<select value={style.align} onChange={e => update({ style: { ...style, align: e.target.value } })}>
