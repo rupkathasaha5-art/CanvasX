@@ -133,7 +133,10 @@ test('project revisions, documents and export history are private and survive lo
   await owner.request('POST', '/auth/logout', 204);
   await owner.request('POST', '/auth/login', 200, credentials('owner'));
   assert.deepEqual((await owner.request('GET', path, 200)).data.document, document);
-  assert.equal((await owner.request('GET', '/projects', 200)).data[0].name, updated.name);
+  const [summary] = (await owner.request('GET', '/projects', 200)).data;
+  assert.equal(summary.name, updated.name);
+  assert.deepEqual(summary.preview, ['example']);
+  assert.equal('document' in summary, false);
   assert.equal((await owner.request('GET', path + '/exports', 200)).data[0].format, 'html');
   await owner.request('DELETE', path, 204);
   await owner.request('GET', path, 404);

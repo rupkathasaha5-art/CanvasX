@@ -1,6 +1,6 @@
 # CanvasX
 
-CanvasX is a single-page portfolio builder in development. The Express API supports accounts, profiles, projects and export history. The React frontend still shows a placeholder. See [SPEC.md](SPEC.md), [PLAN.md](PLAN.md) and the [API and architecture guide](docs/architecture.md).
+CanvasX is a single-page portfolio builder in development. Browse examples at `/`, register or log in, then use `/dashboard` to edit your profile and manage projects. Continue editing opens the most recently modified project at `/projects/:id`, where you can rename it and review saved sections and export history. Visual editing and file export are planned for later milestones. See [SPEC.md](SPEC.md), [PLAN.md](PLAN.md) and the [API and architecture guide](docs/architecture.md).
 
 ## Setup
 
@@ -15,5 +15,6 @@ Leave `MONGODB_URI` empty for local development on a trusted machine. A MongoDB 
 - `npm run dev` starts Vite and the API together; `npm run dev:web` and `npm run dev:api` run them separately.
 - `npm start` starts the API with a required `MONGODB_URI`. Production requires a separate private secret and HTTPS for secure cookies. TLS termination and deployment are future work.
 - `npm run lint`, `npm test`, and `npm run build` check the code, run isolated tests, and produce the frontend in `dist/`.
+- After building, run `npm run test:browser` with Google Chrome installed. It serves the built frontend and API on a temporary local port and exercises sign-up, project management and session handling at mobile and desktop widths.
 
 Tests use their own temporary MongoDB instance and ignore the development database. They need access to download MongoDB on the first run. On Windows PowerShell, use `npm.cmd` in place of `npm` if script execution policy blocks `npm.ps1`.

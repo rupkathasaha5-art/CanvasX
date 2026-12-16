@@ -19,7 +19,7 @@ Use same-origin requests under `/api`. Send `X-CanvasX: 1` on every write, inclu
 | POST /auth/login | `email` and `password` return the profile |
 | POST /auth/logout | Ends the session (204) |
 | GET, PATCH /me | Get the profile or edit `displayName` and/or `bio` (up to 2,000 characters) |
-| GET /projects | Returns summaries in descending modification order |
+| GET /projects | Returns summaries in descending modification order. Each `preview` lists up to four section types in document order. |
 | POST /projects | Supply `name` and optional `document` to create a project with revision zero (201) |
 | GET, PATCH /projects/:id | Read a project by `_id` or send its current `revision` with a new name and/or complete document. Returns the updated project with an incremented revision |
 | DELETE /projects/:id | Removes a project and its history (204) |

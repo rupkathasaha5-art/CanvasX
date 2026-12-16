@@ -1,0 +1,104 @@
+import { test } from 'node:test';
+import { once } from 'node:events';
+import { randomBytes } from 'node:crypto';
+import { resolve } from 'node:path';
+import assert from 'node:assert/strict';
+import express from 'express';
+import { chromium } from 'playwright-core';
+import { MongoMemoryServer } from 'mongodb-memory-server-core';
+import { connectDatabase } from '../server/database.js';
+import { createApp } from '../server/app.js';
+
+test('portfolio workspace from signup through project deletion', async t => {
+  const mongo = await MongoMemoryServer.create();
+  let database, server, browser;
+  t.after(async () => {
+    await browser?.close();
+    server?.close();
+    await database?.close();
+    await mongo.stop();
+  });
+  database = await connectDatabase(mongo.getUri('browser_test'));
+  const app = express();
+  const api = createApp({ ...database, secret: randomBytes(32).toString('hex') });
+  app.use((req, res, next) => req.path.startsWith('/api/') ? api(req, res, next) : next());
+  app.use(express.static('dist'));
+  app.get('/{*path}', (_req, res) => res.sendFile(resolve('dist/index.html')));
+  server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  browser = await chromium.launch({ channel: 'chrome' });
+  const page = await browser.newPage({ baseURL: 'http://127.0.0.1:' + server.address().port });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(6000);
+  const click = (role, name) => page.getByRole(role, { name, exact: true }).click();
+  const button = name => click('button', name);
+  const link = name => click('link', name);
+  const see = text => page.getByText(text, { exact: true }).first().waitFor();
+  const fits = async () => assert.ok(await page.locator('html').evaluate(root =>
+    root.scrollWidth <= root.clientWidth), 'Viewport overflow at ' + page.url());
+
+  await page.goto('/');
+  await button('Next example');
+  await see('Example 2 of 3');
+  await fits();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await fits();
+  await button('Toggle navigation');
+  await link('Features');
+  await link('Create your portfolio');
+  const password = randomBytes(16).toString('hex');
+  async function credentials(value) {
+    await page.getByLabel('Email address').fill('ada@example.com');
+    await page.getByLabel('Password', { exact: true }).fill(value);
+  }
+  await page.getByLabel('Display name').fill('Ada');
+  await credentials(password);
+  await button('Create account');
+  await see('No projects yet');
+  await button('Edit profile');
+  await page.getByLabel('Bio').fill('Ecology professor');
+  await button('Save changes');
+  await see('Ecology professor');
+  await button('New project');
+  await page.getByLabel('Project name').fill('Field notes');
+  await button('Create project');
+  await see('Project created.');
+  await link('Continue editing');
+  await see('Portfolio sections');
+  await button('Rename project');
+  await page.getByLabel('Project name').fill('Research');
+  await button('Save changes');
+  await see('Research');
+  await page.reload();
+  await see('Research');
+  await fits();
+  const id = page.url().split('/').pop();
+  const event = await page.request.post('/api/projects/' + id + '/exports', {
+    headers: { 'X-CanvasX': '1' }, data: { format: 'html', revision: 1 },
+  });
+  assert.equal(event.status(), 201);
+  await link('All projects');
+  await see('HTML · Revision 1');
+  await fits();
+  await button('Log out');
+  await page.waitForURL('**/');
+  await page.goto('/dashboard');
+  await see('Welcome back');
+  await credentials('incorrect');
+  await button('Log in');
+  await see('Invalid email or password.');
+  await credentials(password);
+  await button('Log in');
+  await see('Ecology professor');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await button('Delete Research');
+  await button('Cancel');
+  await button('Delete Research');
+  await button('Delete project');
+  await see('No projects yet');
+  await page.reload();
+  await see('No projects yet');
+  await see('When you export a portfolio, its history will appear here.');
+  assert.deepEqual(errors, []);
+});

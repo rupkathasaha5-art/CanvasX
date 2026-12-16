@@ -15,7 +15,9 @@ The [API guide](docs/architecture.md) describes authentication, profiles, projec
 - Implement registration, login, logout, persistent sessions, protected routes and profile viewing/editing. Build user-owned project CRUD and export-history services with validation and authorization.
 - **Acceptance:** Users can manage their profile and projects across sessions; unauthenticated users and other users cannot read or modify private data. Invalid inputs and failed requests have clear responses; success, failure and authorization tests pass using isolated data.
 
-## 3. Application shell and dashboard — Pending
+## 3. Application shell and dashboard — Complete
+
+The landing page, account screens and protected dashboard are connected to the API. Continue editing opens project details with renaming, a section overview and export history. The visual canvas follows in Milestone 4. Run `npm run build` and then `npm run test:browser` to check the workspace in Chrome.
 
 - Build the responsive landing and authentication pages and a consistent application shell. Implement the dashboard, project creation, renaming, deletion confirmation, previews, timestamps, recent project and continue-editing flow.
 - **Acceptance:** Landing navigation and calls to action work; the dashboard shows profile, projects, recent project, export history and accurate statistics, with useful loading, error and empty states. Project actions persist and work across reloads.

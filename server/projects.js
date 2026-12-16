@@ -17,7 +17,14 @@ export function projects({ Project, Export }) {
   });
 
   router.get('/projects', async (req, res) => {
-    res.json(await Project.find({ owner: req.user._id }).select('-document -owner').sort({ updatedAt: -1 }));
+    res.json(await Project.aggregate([
+      { $match: { owner: req.user._id } },
+      { $sort: { updatedAt: -1, _id: -1 } },
+      { $project: {
+        name: 1, revision: 1, createdAt: 1, updatedAt: 1,
+        preview: { $slice: ['$document.blocks.type', 4] },
+      } },
+    ]));
   });
   router.post('/projects', async (req, res) => {
     const values = newProject.parse(req.body);
