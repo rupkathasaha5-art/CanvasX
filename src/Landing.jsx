@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, FolderOpen, Leaf, LockKeyhole, Menu, PanelsTopLeft, X } from 'lucide-react';
 import { Brand } from './Brand.jsx';
 import { Landscape } from './Landscape.jsx';
@@ -37,17 +37,30 @@ function Star({ className }) {
 
 export function Landing({ user }) {
   const [open, setOpen] = useState(false);
+  const navigation = useRef(null);
+  const toggle = useRef(null);
+  useEffect(() => {
+    if (open) navigation.current.querySelector('a').focus();
+  }, [open]);
   const start = user ? '/dashboard' : '/register';
   return <div className="landing">
-    <header className="wrap bar">
+    <header className="wrap bar" onKeyDown={event => {
+      if (open && event.key === 'Escape') {
+        setOpen(false);
+        toggle.current.focus();
+      }
+    }} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
       <Brand/>
-      <nav className={open ? 'expanded' : ''} onClick={() => setOpen(false)}>
+      <nav ref={navigation} id="navigation" className={open ? 'expanded' : ''} onClick={() => setOpen(false)}>
         <a href="#examples">Examples</a><a href="#features">Features</a><a href="#faq">FAQ</a>
       </nav>
       <div className="row">
         {!user && <a href="/login">Log in</a>}
         <a className="btn" href={start}>{user ? 'Dashboard' : 'Get started'} <ArrowRight/></a>
-        <button className="menu" aria-label="Toggle navigation" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button>
+        <button ref={toggle} className="menu" aria-label="Toggle navigation" aria-controls="navigation"
+          aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button>
       </div>
     </header>
     <main>

@@ -13,8 +13,10 @@ import { chromium } from 'playwright-core';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import { connectDatabase } from '../server/database.js';
 import { createApp } from '../server/app.js';
+import { requireBuild } from '../server/production.js';
 
 test('portfolio workspace from signup through project deletion', async t => {
+  requireBuild();
   const mongo = await MongoMemoryServer.create();
   let database, server, browser;
   t.after(async () => {
@@ -25,10 +27,13 @@ test('portfolio workspace from signup through project deletion', async t => {
   });
   database = await connectDatabase(mongo.getUri('browser_test'));
   const app = express();
-  const api = createApp({ ...database, secret: randomBytes(32).toString('hex') });
-  app.use((req, res, next) => req.path.startsWith('/api/') ? api(req, res, next) : next());
-  app.use(express.static('dist'));
-  app.get('/{*path}', (_req, res) => res.sendFile(resolve('dist/index.html')));
+  // Emulate the same-host TLS proxy on Chrome's trusted loopback origin.
+  app.use((req, _res, next) => {
+    req.headers['x-forwarded-proto'] = 'https';
+    req.headers['x-forwarded-for'] = req.socket.remoteAddress;
+    next();
+  });
+  app.use(createApp({ ...database, secret: randomBytes(32).toString('hex'), production: true }));
   server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   browser = await chromium.launch({ channel: 'chrome' });
@@ -43,12 +48,21 @@ test('portfolio workspace from signup through project deletion', async t => {
   const fits = async () => assert.ok(await page.locator('html').evaluate(root =>
     root.scrollWidth <= root.clientWidth), 'Viewport overflow at ' + page.url());
 
-  await page.goto('/');
+  const landing = await page.goto('/');
+  assert.match(landing.headers()['content-security-policy'], /script-src 'self'/);
+  assert.equal((await page.request.get('/.env')).status(), 404);
+  assert.equal((await page.request.get('/server/index.js')).status(), 404);
+  assert.equal((await page.request.get('/assets/missing.js')).status(), 404);
   await button('Next example');
   await see('Example 2 of 3');
   await fits();
   await page.setViewportSize({ width: 375, height: 812 });
   await fits();
+  const menu = page.getByRole('button', { name: 'Toggle navigation' });
+  await menu.press('Enter');
+  await page.locator('nav a:focus').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('button.menu:focus[aria-expanded=false]').waitFor();
   await button('Toggle navigation');
   await link('Features');
   await link('Create your portfolio');
@@ -61,6 +75,11 @@ test('portfolio workspace from signup through project deletion', async t => {
   await credentials(password);
   await button('Create account');
   await see('No projects yet');
+  const session = (await page.context().cookies()).find(cookie => cookie.name === 'canvasx.sid');
+  assert.ok(session?.secure && session.httpOnly && session.sameSite === 'Lax');
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await fits();
+  await page.setViewportSize({ width: 375, height: 812 });
   await button('Edit profile');
   await page.getByLabel('Bio').fill('Ecology professor');
   await button('Save changes');
@@ -69,6 +88,7 @@ test('portfolio workspace from signup through project deletion', async t => {
   await page.getByLabel('Project name').fill('Field notes');
   await button('Create project');
   await see('Project created.');
+  assert.deepEqual(await page.locator('.stats strong').allTextContents(), ['1', '0']);
   await link('Continue editing');
   await see('Portfolio sections');
   await button('Rename project');
@@ -87,6 +107,9 @@ test('portfolio workspace from signup through project deletion', async t => {
   await see('Dr. Elena Brooks');
   await button('Use template');
   await see('Selected publications');
+  await fits();
+  assert.equal(await page.locator('.canvas-block a:not([tabindex="-1"])').count(), 0);
+  await page.setViewportSize({ width: 768, height: 1024 });
   await fits();
   const sections = page.locator('.canvas-block');
   assert.equal(await sections.count(), 6);
@@ -281,6 +304,7 @@ test('portfolio workspace from signup through project deletion', async t => {
   await see('Saved');
   await link('All projects');
   await see('HTML · Revision 1');
+  assert.deepEqual(await page.locator('.stats strong').allTextContents(), ['1', '2']);
   const historic = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download HTML' }).first().click();
   assert.equal(await readFile(await (await historic).path(), 'utf8'), source);
@@ -308,5 +332,6 @@ test('portfolio workspace from signup through project deletion', async t => {
   await page.reload();
   await see('No projects yet');
   await see('When you export a portfolio, its history will appear here.');
+  assert.deepEqual(await page.locator('.stats strong').allTextContents(), ['0', '0']);
   assert.deepEqual(errors, []);
 });

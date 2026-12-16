@@ -28,8 +28,9 @@ Leave `MONGODB_URI` empty for local development on a trusted machine. A MongoDB 
 ## Commands
 
 - `npm run dev` starts Vite and the API together; `npm run dev:web` and `npm run dev:api` run them separately.
-- `npm start` starts the API with a required `MONGODB_URI`. Production requires a separate private secret and HTTPS for secure cookies. TLS termination and deployment are future work.
+- `npm start` requires `MONGODB_URI`. With `NODE_ENV=production`, it serves the built application and API together behind a local HTTPS proxy. See the [release guide](docs/release.md) for the environment and proxy contract.
 - `npm run lint`, `npm test`, and `npm run build` check the code, run isolated tests, and produce the frontend in `dist/`.
 - After building, run `npm run test:browser` with Google Chrome installed. It serves the built frontend and API on a temporary local port, exercises editing and account flows, and compares an offline download against each preview size.
+- `npm run verify` runs lint, unit and API tests, the production build, then the Chrome suite. [GitHub Actions](.github/workflows/ci.yml) runs this command and `npm audit --audit-level=high` on pushes and pull requests after a clean install.
 
 Tests use their own temporary MongoDB instance and ignore the development database. They need access to download MongoDB on the first run. On Windows PowerShell, use `npm.cmd` in place of `npm` if script execution policy blocks `npm.ps1`.

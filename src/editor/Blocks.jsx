@@ -1,6 +1,7 @@
 import { BookOpen, Contact, IdCard, Images, PanelBottom, UserRound } from 'lucide-react';
 import { definitions, safeLink } from '../../shared/blocks.js';
-import { Text } from './RichText.jsx';
+import { useContext } from 'react';
+import { Editing, Text } from './RichText.jsx';
 
 function Art({ scene, photo }) {
   if (photo) return <img src={'/api/images/' + photo.id} alt={photo.alt} draggable={false}
@@ -26,9 +27,14 @@ function Art({ scene, photo }) {
   </svg>;
 }
 
+function PortfolioLink({ href, children }) {
+  const editing = useContext(Editing);
+  return <a href={href} tabIndex={editing ? -1 : undefined}>{children}</a>;
+}
+
 function Links({ items }) {
   return items.map(({ label, url }, index) => safeLink(url)
-    ? <a key={index} href={url}>{label || url}</a> : <span key={index}>{label}</span>);
+    ? <PortfolioLink key={index} href={url}>{label || url}</PortfolioLink> : <span key={index}>{label}</span>);
 }
 
 function Hero({ name, title, introduction, illustration, photo, buttons }) {
@@ -46,7 +52,7 @@ function About({ heading, biography, education, experience, researchInterests })
 }
 function Publications({ heading, publications }) {
   return <><Text tag="h2" field="heading">{heading}</Text>{publications.map((item, i) =>
-    <article key={i}><strong>{safeLink(item.url) ? <a href={item.url}>{item.title}</a> : item.title}</strong>
+    <article key={i}><strong>{safeLink(item.url) ? <PortfolioLink href={item.url}>{item.title}</PortfolioLink> : item.title}</strong>
       <p>{[item.authors, item.venue, item.year].filter(Boolean).join(' · ')}</p></article>)}</>;
 }
 function Gallery({ heading, images }) {
@@ -54,7 +60,7 @@ function Gallery({ heading, images }) {
     <figure key={i}><Art scene={image.illustration} photo={image.photo}/><figcaption>{image.caption}</figcaption></figure>)}</div></>;
 }
 function ContactInfo({ heading, email, links }) {
-  return <><Text tag="h2" field="heading">{heading}</Text>{email && <a href={'mailto:' + email}>{email}</a>}<Links items={links}/></>;
+  return <><Text tag="h2" field="heading">{heading}</Text>{email && <PortfolioLink href={'mailto:' + email}>{email}</PortfolioLink>}<Links items={links}/></>;
 }
 function Footer({ organization, copyright, links }) {
   return <><Text field="organization">{organization}</Text><Text field="copyright">{copyright}</Text><Links items={links}/></>;

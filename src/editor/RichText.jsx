@@ -112,7 +112,7 @@ export function Text({ field, tag = 'p', children }) {
       if (run.bold) result = <strong>{result}</strong>;
       if (run.italic) result = <em>{result}</em>;
       if (run.underline) result = <u>{result}</u>;
-      return safeLink(run.link) ? <a key={i} href={run.link}>{result}</a> : <span key={i}>{result}</span>;
+      return safeLink(run.link) ? <a key={i} tabIndex={editing ? -1 : undefined} href={run.link}>{result}</a> : <span key={i}>{result}</span>;
     })}
   </Tag>;
 }

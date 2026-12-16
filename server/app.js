@@ -4,11 +4,17 @@ import { MongoStore } from 'connect-mongo';
 import { ZodError } from 'zod';
 import { accounts, cookieName } from './accounts.js';
 import { projects } from './projects.js';
+import { productionMiddleware } from './production.js';
 
 export function createApp({ db, models, secret, production = false } = {}) {
   const app = express();
   app.disable('x-powered-by');
-  app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  if (production) productionMiddleware(app);
+  app.get('/api/health', (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (db && db.readyState !== 1) return res.status(503).json({ status: 'unavailable' });
+    res.json({ status: 'ok' });
+  });
   if (db) {
     app.use('/api', (req, res, next) => {
       res.set('Cache-Control', 'no-store');

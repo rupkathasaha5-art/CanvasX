@@ -44,7 +44,9 @@ Desktop, tablet and mobile previews share a self-contained HTML file with embedd
 - Provide desktop, tablet and mobile preview modes and actionable checks for missing alt text, detectable contrast and heading issues. Implement offline self-contained HTML export, with ZIP where needed, embedded assets and successful export history/downloads.
 - **Acceptance:** Preview hides editor controls and matches the exported responsive site. A downloaded export works offline with required assets, formatting, images and supported interactions; failures are clear. Accessibility warnings and keyboard controls work. Tests cover offline export and preview/export consistency.
 
-## 7. Integration, CI and release readiness — Pending
+## 7. Integration, CI and release readiness — Complete locally
+
+The [CI workflow](.github/workflows/ci.yml) and [release guide](docs/release.md) cover the lockfile install, lint, tests, build, Chrome and dependency audit. The production server serves the UI and API behind a same-host HTTPS proxy. Local checks passed with isolated test data. The first hosted Actions run and any authorized deployment checks remain external verification steps.
 
 - Complete end-to-end browser flows, security and accessibility review, responsive checks, documentation, production configuration and GitHub Actions using lockfiles and isolated services. Verify all SPEC.md acceptance criteria and address confirmed defects.
 - **Acceptance:** Applicable lint, type checks, tests, browser flows and production builds pass or uncompleted checks are reported. README documents setup, commands, architecture, block and template extension and export. No credentials appear in source or exports. Deployment or paid resources occur only with approval, followed by critical-flow verification.

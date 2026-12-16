@@ -2,6 +2,8 @@
 
 Express serves the API. Mongoose stores users, projects, uploaded images and export records. The session determines ownership for project, asset and export queries, including nested routes.
 
+In production, [the Express server](../server/production.js) also serves the built application at the client routes. It exposes only the entry point and hashed assets. See [release configuration](release.md) for the same-host TLS proxy, session requirements and operational checks.
+
 ## Identity and storage
 
 Passwords use Argon2id. Registration and login share a per-process limit of 20 unsuccessful attempts per IP per 15 minutes. Successful authentication rotates the session ID and sets a signed HttpOnly, SameSite=Lax cookie with a seven-day lifetime. Production enables Secure. Logout deletes the MongoDB session and clears the cookie.
@@ -14,7 +16,7 @@ Use same-origin requests under `/api`. Send `X-CanvasX: 1` on every write, inclu
 
 | Method and path | Request and result |
 | --- | --- |
-| GET /health | Returns `{"status":"ok"}` |
+| GET /health | Returns `{"status":"ok"}` while Mongoose is connected or 503 when disconnected |
 | POST /auth/register | Email, password (8–128 characters) and `displayName` create an account and return the profile (201) |
 | POST /auth/login | `email` and `password` return the profile |
 | POST /auth/logout | Ends the session (204) |

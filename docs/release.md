@@ -1,0 +1,57 @@
+# CanvasX release guide
+
+## Verify a checkout
+
+Use Node.js 22.12 or later in the Node 22 line, npm and Google Chrome. Run the following commands in a clean checkout. On Windows, use `npm.cmd` if PowerShell blocks `npm.ps1`.
+
+```sh
+npm ci --no-audit
+npm run verify
+npm audit --audit-level=high
+```
+
+The [workflow](../.github/workflows/ci.yml) runs these checks on pushes and pull requests with read-only repository access. It does not deploy. The test processes create temporary MongoDB instances and generate independent session secrets. The first run needs network access for dependencies and the MongoDB binary. No deployment credentials are needed.
+
+| Area | Automated coverage |
+| --- | --- |
+| Accounts and isolation | Registration, profile changes, sessions across restarts, logout, input validation and ownership of projects, images and snapshots |
+| Projects and dashboard | Creation, renaming, recent project, statistics, export history, deletion and empty states |
+| Editor and templates | All six block types, template loading, placement, resize, bounds, history and publication entries |
+| Persistence | Formatting, gallery order, uploads, retry, revisions and edits during a delayed save |
+| Accessibility and layout | Mobile navigation, keyboard dialogs, basic contrast, headings, alternative text and viewport checks |
+| Offline portfolio | Preview parity at three widths, image decoding, embedded fonts, link destinations, export failure, no external requests and historical download |
+| Production | Configuration validation, HTTPS enforcement, cookie flags, response headers, built assets, deep links and private file exclusions |
+
+Tests run in Chrome with a simulated local proxy. They do not exercise a real certificate, the target host, a production database or every browser and assistive technology.
+
+## Production configuration
+
+The supported topology is one Express process and an HTTPS reverse proxy on the same trusted host. The server binds to IPv4 loopback. A proxy on another machine or isolated container requires an explicit networking and proxy-trust design.
+
+| Variable | Runtime requirement |
+| --- | --- |
+| `NODE_ENV` | Set to `production` to serve the application and enforce HTTPS. |
+| `PORT` | Local port from 1 to 65535, default 3001. |
+| `MONGODB_URI` | Connection URI for a dedicated database with authentication and encrypted transport. The account needs to create collections and indexes and read and write application data. |
+| `SESSION_SECRET` | A private random value with at least 32 characters, distinct from development. Keep it stable across restarts. Rotation invalidates existing sessions. |
+
+1. Build using the full lockfile installation above. Package `dist/`, `server/`, `shared/`, `package.json` and `package-lock.json`. Install runtime dependencies with `npm ci --omit=dev` on the target platform. Keep secrets outside the build and source tree.
+2. Set the runtime variables through the host's secret and configuration service. Run `npm start` with a process supervisor. The application requires the built entry point and a MongoDB connection. Static assets use immutable caching, while the HTML entry point revalidates.
+3. Terminate TLS at the local proxy and redirect public HTTP traffic to HTTPS. Forward the application and API together. Replace client-supplied forwarding headers with the actual scheme and client IP. Allow 5 MiB image uploads. Do not cache API responses or expose the application port externally.
+4. Back up MongoDB before a release. Keep the previous build and lockfile for rollback. Monitor database storage because replaced images remain for undo and historical exports until project deletion. Authentication throttling is per process.
+
+The following Nginx location belongs inside the HTTPS virtual host when using the default application port.
+
+```nginx
+location / {
+    client_max_body_size 5m;
+    proxy_pass http://127.0.0.1:3001;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $remote_addr;
+}
+```
+
+## After an authorized deployment
+
+Check `/api/health` for HTTP 200. This endpoint reports the driver's connection state. Verify HTTPS, login, secure cookies, direct navigation to a project, uploading an image, saving and reopening edits, preview, a disconnected HTML download and logout using a dedicated test account. Confirm a second account cannot open the test project. If critical checks fail, restore the prior release and investigate before directing users to the new build.
