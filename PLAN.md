@@ -22,7 +22,9 @@ The landing page, account screens and protected dashboard are connected to the A
 - Build the responsive landing and authentication pages and a consistent application shell. Implement the dashboard, project creation, renaming, deletion confirmation, previews, timestamps, recent project and continue-editing flow.
 - **Acceptance:** Landing navigation and calls to action work; the dashboard shows profile, projects, recent project, export history and accurate statistics, with useful loading, error and empty states. Project actions persist and work across reloads.
 
-## 4. Block system, templates and canvas — Pending
+## 4. Block system, templates and canvas — Complete
+
+The canvas supports six section types, blank projects, Professor and Research profile templates, grid placement, resizing, history and manual saves. Chrome tests cover editing and restoring a saved document. Gallery and hero illustrations are built in. Image uploads and autosave follow in Milestone 5.
 
 - Implement the extensible registry and six responsive blocks: hero, about, gallery, publications, contact and footer. Add blank and previewable academic/professor templates, including research interests, with editable supported blocks.
 - Build the editor layout and controls for adding, selecting, moving, resizing, reordering, duplicating and deleting blocks, with grid snapping, alignment guides, placement constraints and undo/redo.

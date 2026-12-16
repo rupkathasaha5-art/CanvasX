@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Download, FileText, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowRight, Download, FileText, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Editor } from './editor/Editor.jsx';
 import { Brand } from './Brand.jsx';
 import { api } from './api.js';
 
@@ -117,26 +118,23 @@ export function Dashboard({ user, setUser, projectId }) {
     } catch (err) { setError(err.message); }
   }
   const current = data?.projects[0];
+  if (projectId && current && !error) return <>
+    <Editor project={current} rename={revision => edit('rename', { ...current, revision })}>
+      <History {...data}/>
+    </Editor>
+    {dialog && <EditDialog {...dialog} user={user} close={() => setDialog(null)} saved={saved}/>}
+  </>;
   return <div className="workspace">
     <header className="wrap bar"><Brand/><div className="row">
       <a href="/dashboard">Dashboard</a>
       <button className="row" onClick={logout}><LogOut/> Log out</button>
     </div></header>
     <main className="wrap stack">
-      {projectId && <a href="/dashboard" className="link row"><ArrowLeft/> All projects</a>}
       {notice && <p role="status">{notice}</p>}
       {error ? <div className="panel p-6 stack"><p role="alert">{error}</p>
         <button className="link" onClick={() => location.reload()}>Reload</button></div>
         : !data ? <p role="status">Loading your workspace…</p>
         : <>
-          {projectId ? <section className="panel p-7 stack">
-            <div className="bar"><h1>{current.name}</h1>
-              <button className="btn secondary" onClick={() => edit('rename', current)}><Pencil/> Rename project</button></div>
-            <small>Created {date(current.createdAt)} · Edited {date(current.updatedAt)}</small>
-            <h2>Portfolio sections</h2>
-            {current.document.blocks.length ? <ol className="list-decimal pl-6">{current.document.blocks.map(block =>
-              <li key={block.id}>{block.type}</li>)}</ol> : <p>This portfolio is blank. You can rename it now. The visual editor is coming soon.</p>}
-          </section> : <>
             <section className="profile bar panel">
               <div><h1>{user.displayName}</h1><p>{user.email}</p><p className="whitespace-pre-line">{user.bio}</p>
                 <button className="link row mt-3" onClick={() => edit('profile')}><Pencil/> Edit profile</button>
@@ -152,7 +150,6 @@ export function Dashboard({ user, setUser, projectId }) {
             </section> : <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {data.projects.map((project, index) => <ProjectCard key={project._id} project={project} edit={edit} recent={index === 0}/>)}
             </div>}
-          </>}
           <History {...data}/>
         </>}
     </main>

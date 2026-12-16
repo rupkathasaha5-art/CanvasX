@@ -74,7 +74,7 @@ export function Landing({ user }) {
       <section id="faq" className="faq">
         <h2>Frequently asked questions</h2>
         <details><summary>Who is CanvasX for?</summary><p>CanvasX is designed for researchers, professors, and academics who want a personal website.</p></details>
-        <details><summary>What can I do today?</summary><p>Create an account, set up your profile, and organize portfolio projects. Visual editing and website downloads are coming next.</p></details>
+        <details><summary>What can I do today?</summary><p>Start with an academic template or a blank canvas, customize your sections, and save your portfolio. Website downloads are coming soon.</p></details>
         <details><summary>Are my projects public?</summary><p>No. Only you can access your saved projects when signed in.</p></details>
       </section>
     </main>

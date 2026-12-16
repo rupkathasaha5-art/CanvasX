@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { validBlock } from '../shared/blocks.js';
 
 const label = z.string().trim().min(1).max(100);
 export const login = z.strictObject({
@@ -15,7 +16,7 @@ export const objectId = z.string().regex(/^[0-9a-f]{24}$/i);
 const revision = z.int().nonnegative();
 const key = /^[a-zA-Z_][a-zA-Z0-9_-]{0,99}$/;
 
-// Treat block-specific data as inert JSON until individual block schemas exist.
+// Apply structural limits even to unregistered blocks.
 function validData(value, depth = 0) {
   if (depth > 12) return false;
   if (value === null || ['string', 'boolean'].includes(typeof value)) return true;
@@ -34,7 +35,7 @@ const block = z.strictObject({
   content: fields,
   style: fields,
   layout: fields,
-});
+}).refine(validBlock);
 const document = z.strictObject({
   schemaVersion: z.literal(1),
   blocks: z.array(block).max(500).refine(items =>

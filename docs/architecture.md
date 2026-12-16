@@ -32,8 +32,16 @@ Export events represent client-reported successes. The API checks ownership, rev
 
 ## Documents, blocks and rendering
 
-A project document is versioned independently of the API: `{ schemaVersion: 1, blocks: [...] }`. Each ordered block has a stable `id`, registered `type`, `content`, `style` and responsive `layout` objects. Content schemas are specific to a type; layout uses bounded normalized dimensions and breakpoints rather than academic-specific fields in the editor. References to images use owned asset IDs and alt text. Rich text is structured and sanitized; never execute user-supplied scripts. Reject unknown schema versions or migrate explicitly; preserve unknown block data rather than silently discarding it.
+A version 1 document contains `{ schemaVersion: 1, blocks: [...] }`. Each block has a stable `id`, a `type` and three groups of properties.
 
-A centralized registry will map a block type to its defaults, validation, editor controls and shared rendering contract. Templates are category-tagged initial documents built from registered blocks, not special editor branches. To add a block, register its schema, defaults, editing controls and renderer, then test serialization and export. To add a category, register its metadata and templates using the same document format. These mechanisms are planned, not yet implemented.
+- `content` holds plain text, illustration choices and ordered entries such as publications. React escapes text. Link destinations accept HTTP, HTTPS and mailto.
+- `style` stores foreground and background hex colors and text alignment.
+- `layout` stores a width of 4–12 columns, a left offset and 8–80 pixels of padding. Each section occupies its own row and offset plus width cannot exceed 12. The canvas overrides width and offset below 481 pixels without changing saved values.
+
+The API checks known block shapes, rejects duplicate IDs and unsupported document versions, and retains unrecognized types as opaque JSON. Manual saves use revision checks. Undo and redo keep up to 80 edits in memory.
+
+To add a block, define its defaults and validation in [shared/blocks.js](../shared/blocks.js). Register its React view and icon in [Blocks.jsx](../src/editor/Blocks.jsx). The inspector generates controls from strings and arrays of objects using the first default item as the entry schema. Extend the inspector for new field kinds. Add a round-trip test and exercise the renderer in Chrome.
+
+Add a category by declaring a template name, category and ordered list of registered types in [model.js](../src/editor/model.js). Each application creates fresh IDs and independent content. The template dialog and canvas share the section renderer.
 
 Preview and export will consume the same normalized document and block rendering definitions. Export resolves owned assets, embeds or bundles them with fonts, styles and permitted scripts, sanitizes URLs and content, then creates a client-side Blob download. Offline and preview parity tests must cover each registered block; ZIP can be introduced when asset packaging needs it. The server must not trust client-provided export history or asset ownership.
