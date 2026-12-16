@@ -37,7 +37,9 @@ The editor now supports inline formatted text, typography controls, project-owne
 - Add inline rich text, typography, spacing, colors and links; support image import, validation, alt text, replacement, arrangement and resizing. Implement autosave, status, retry and restoration of serialized projects.
 - **Acceptance:** Changes appear immediately and content, formatting, images, publications, layout and styles survive reload and login. Invalid uploads are rejected clearly; save failures are visible and retryable. Tests cover image validation, autosave and restoration.
 
-## 6. Preview, accessibility and export — Pending
+## 6. Preview, accessibility and export — Complete
+
+Desktop, tablet and mobile previews share a self-contained HTML file with embedded images and fonts. Chrome tests verify offline rendering, preview consistency, keyboard access, failed exports and historical downloads. The current block set needs no ZIP. History entries created before snapshot support remain informational.
 
 - Provide desktop, tablet and mobile preview modes and actionable checks for missing alt text, detectable contrast and heading issues. Implement offline self-contained HTML export, with ZIP where needed, embedded assets and successful export history/downloads.
 - **Acceptance:** Preview hides editor controls and matches the exported responsive site. A downloaded export works offline with required assets, formatting, images and supported interactions; failures are clear. Accessibility warnings and keyboard controls work. Tests cover offline export and preview/export consistency.

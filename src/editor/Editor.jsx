@@ -8,9 +8,10 @@ import { history, place } from './model.js';
 import { Canvas } from './Canvas.jsx';
 import { Properties } from './Properties.jsx';
 import { Templates } from './Templates.jsx';
+import { Publishing } from './Publishing.jsx';
 import './editor.css';
 
-export function Editor({ project, rename, children }) {
+export function Editor({ project, rename, recorded, children }) {
   const [{ past, blocks, future }, dispatch] = useReducer(history,
     { past: [], blocks: project.document.blocks, future: [] });
   const [selected, setSelected] = useState(blocks[0]?.id);
@@ -77,6 +78,8 @@ export function Editor({ project, rename, children }) {
       </div>
       <small role="status">{uploading ? 'Uploading…' : busy ? 'Saving…' : error ? 'Save failed' : dirty ? 'Unsaved changes' : 'Saved'}</small>
       <button className="btn" disabled={!dirty || busy || uploading} onClick={save}><Save/> {error ? 'Retry save' : 'Save'}</button>
+      <Publishing project={project} blocks={blocks} revision={revision} canExport={!dirty && !busy}
+        disabled={uploading} select={select} recorded={recorded}/>
     </div>
     {error && <p role="alert">{error}</p>}
     {editing.field && !uploading && <FormatBar key={selected + text.field} editing={editing}

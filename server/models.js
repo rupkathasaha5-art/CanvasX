@@ -23,7 +23,9 @@ export function models(db) {
     project: { type: Schema.Types.ObjectId, ref: 'Project', required: true },
     revision: { type: Number, required: true },
     format: { type: String, required: true, enum: ['html', 'zip'] },
-  }, options);
+    snapshot: { type: Schema.Types.Mixed, select: false },
+    downloadable: { type: Boolean, default: false },
+  }, { ...options, minimize: false });
   history.index({ owner: 1, project: 1, createdAt: -1 });
   history.index({ owner: 1, createdAt: -1 });
 

@@ -157,7 +157,12 @@ test('project revisions, documents and export history are private and survive lo
   const event = { revision: 1, format: 'html' };
   await owner.request('POST', path + '/exports', 400, { ...event, format: 'exe' });
   await owner.request('POST', path + '/exports', 409, { ...event, revision: 0 });
-  await owner.request('POST', path + '/exports', 201, event);
+  const { data: record } = await owner.request('POST', path + '/exports', 201, event);
+  const snapshot = '/exports/' + record._id + '/snapshot';
+  assert.equal(record.downloadable, true);
+  assert.equal('snapshot' in record, false);
+  await client().request('GET', snapshot, 401);
+  await other.request('GET', snapshot, 404);
   for (const route of ['/projects', '/exports']) {
     assert.deepEqual((await other.request('GET', route, 200)).data, []);
   }
@@ -174,7 +179,11 @@ test('project revisions, documents and export history are private and survive lo
   assert.deepEqual(summary.preview, ['example']);
   assert.equal('document' in summary, false);
   assert.equal((await owner.request('GET', path + '/exports', 200)).data[0].format, 'html');
+  await owner.request('PATCH', path, 200, { revision: 1, name: 'Updated', document: { schemaVersion: 1, blocks: [] } });
+  assert.deepEqual((await owner.request('GET', snapshot, 200)).data, { name: updated.name, document });
+  assert.equal('snapshot' in (await owner.request('GET', '/exports', 200)).data[0], false);
   await owner.request('DELETE', path, 204);
+  await owner.request('GET', snapshot, 404);
   await owner.request('GET', path, 404);
   assert.deepEqual((await owner.request('GET', '/exports', 200)).data, []);
 });

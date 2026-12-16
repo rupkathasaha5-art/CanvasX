@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import { Buffer } from 'node:buffer';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
 import { once } from 'node:events';
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
@@ -212,8 +215,75 @@ test('portfolio workspace from signup through project deletion', async t => {
   await page.reload();
   await see('Professor of Forest Ecology');
   await see('Forest dynamics');
+  await page.getByLabel('Alternative text').fill('');
+  const checks = page.getByRole('button', { name: 'Accessibility checks' });
+  await checks.press('Enter');
+  await page.getByRole('dialog', { name: 'Accessibility checks' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Accessibility checks' }).waitFor({ state: 'hidden' });
+  await checks.press('Space');
+  await page.getByText(/Add alternative text for image 1/).click();
+  await page.getByLabel('Alternative text').fill('Field photo');
+  await title.fill('Research <script>unsafe()</script> & ecology');
+  await see('Saved');
+  await page.route('**/api/images/*', route => route.fulfill({ status: 404 }), { times: 1 });
+  await button('Export HTML');
+  await page.getByText(/Could not load a portfolio image/).waitFor();
+  assert.equal((await (await page.request.get('/api/exports')).json()).length, 1);
+  await button('Dismiss message');
+  await button('Preview');
+  const dialog = page.getByRole('dialog', { name: 'Portfolio preview' });
+  const frame = dialog.frameLocator('iframe');
+  await frame.getByAltText('Field photo').waitFor({ timeout: 15000 });
+  assert.equal(await frame.locator('.grip,button,[contenteditable]').count(), 0);
+  const folder = await mkdtemp(resolve(tmpdir(), 'canvasx-export-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const path = resolve(folder, 'research.html');
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Export HTML' }).click();
+  await (await download).saveAs(path);
+  await see('HTML download started. Your export is in project history.');
+  const source = await readFile(path, 'utf8');
+  assert.doesNotMatch(source, /\/api\/images|<script|canvasx\.sid|SESSION_SECRET|contenteditable/i);
+  assert.match(source, /data:font\/woff2;base64/);
+  assert.match(source, /data:image\/webp;base64/);
+  const offline = await browser.newContext({ offline: true });
+  const filePage = await offline.newPage();
+  const requests = [];
+  filePage.on('request', req => { if (/^https?:/.test(req.url())) requests.push(req.url()); });
+  await filePage.goto(pathToFileURL(path).href);
+  const measure = root => root.locator('body').evaluate(async body => {
+    const doc = body.ownerDocument;
+    await Promise.all(Array.from(doc.images, img => img.decode()));
+    await doc.fonts.ready;
+    return {
+      text: body.innerText,
+      sections: Array.from(body.querySelectorAll('section'), node => [node.offsetWidth, node.offsetHeight]),
+      images: Array.from(doc.images, img => [img.alt, img.naturalWidth, img.naturalHeight]),
+      links: Array.from(doc.links, link => link.href),
+      fonts: Array.from(doc.fonts).filter(font => font.status === 'loaded').map(font => font.family).sort(),
+    };
+  });
+  for (const [device, width] of [['Desktop', 1280], ['Tablet', 768], ['Mobile', 390]]) {
+    await button(device);
+    await filePage.setViewportSize({ width, height: 840 });
+    const actual = await measure(filePage);
+    assert.equal(actual.sections.length, 6);
+    assert.equal(actual.images.length, 2);
+    assert.ok(actual.fonts.length >= 2);
+    assert.ok(actual.links.includes('https://example.org/forest'));
+    assert.deepEqual(actual, await measure(frame));
+  }
+  assert.deepEqual(requests, []);
+  await offline.close();
+  await button('Edit');
+  await title.fill('Professor of Forest Ecology');
+  await see('Saved');
   await link('All projects');
   await see('HTML · Revision 1');
+  const historic = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download HTML' }).first().click();
+  assert.equal(await readFile(await (await historic).path(), 'utf8'), source);
   await fits();
   await button('Log out');
   await page.waitForURL('**/');

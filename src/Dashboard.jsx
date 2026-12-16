@@ -73,12 +73,31 @@ function ProjectCard({ project, edit, recent }) {
 
 function History({ projects, exports }) {
   const names = new Map(projects.map(item => [item._id, item.name]));
+  const [pending, setPending] = useState(null);
+  const [error, setError] = useState('');
+  async function download(id) {
+    setError('');
+    setPending(id);
+    try {
+      const { portfolioHTML, downloadHTML } = await import('./editor/export.jsx');
+      const snapshot = await api('/exports/' + id + '/snapshot');
+      downloadHTML(snapshot.name, await portfolioHTML(snapshot.name, snapshot.document.blocks));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPending(null);
+    }
+  }
   return <section className="panel p-6 stack">
     <h2>Export history</h2>
+    {error && <p role="alert">{error}</p>}
     {!exports.length && <p>When you export a portfolio, its history will appear here.</p>}
     {exports.map(item => <div key={item._id} className="bar history">
       <strong>{names.get(item.project) || 'Deleted project'}</strong>
       <span>{item.format.toUpperCase()} · Revision {item.revision}</span><small>{date(item.createdAt)}</small>
+      {item.downloadable && <button className="link row" disabled={!!pending} onClick={() => download(item._id)}>
+        <Download/>{pending === item._id ? 'Preparing…' : 'Download HTML'}
+      </button>}
     </div>)}
   </section>;
 }
@@ -120,7 +139,8 @@ export function Dashboard({ user, setUser, projectId }) {
   const current = data?.projects[0];
   if (projectId && current && !error) return <>
     <Suspense fallback={<p role="status">Loading editor…</p>}>
-      <Editor project={current} rename={revision => edit('rename', { ...current, revision })}>
+      <Editor project={current} rename={revision => edit('rename', { ...current, revision })}
+        recorded={record => setData(previous => ({ ...previous, exports: [record, ...previous.exports] }))}>
         <History {...data}/>
       </Editor>
     </Suspense>

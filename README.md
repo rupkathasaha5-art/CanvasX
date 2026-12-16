@@ -8,7 +8,14 @@ CanvasX is a single-page portfolio builder in development. Browse examples at `/
 2. Click a block to insert it after the selection, or drag it onto the page. Click a heading or paragraph to edit it directly. Select text for bold, italic, underline or a link. Set the text style and font size in the formatting bar, then select Done. The inspector controls the section typeface, line spacing, colors and padding.
 3. Drag the section label to reorder or shift the section. Drag the right edge handle to resize. The inspector also provides move buttons, width and offset sliders, duplication and deletion. Narrow canvases display sections at full width.
 4. In a Hero or Gallery section, choose **Upload image**. Use a static JPEG, PNG or WebP up to 5 MB and 25 megapixels. Add alternative text, then use the width slider and alignment menu. Gallery arrows move an image with its caption. Replacing an image clears the previous alternative text.
-5. Use the toolbar to undo and redo. The editor saves automatically after a short pause. **Save** sends changes immediately. Wait for **Saved** before leaving. If a save fails, keep the tab open, correct any invalid fields or restore connectivity, then choose **Retry save**. For a revision conflict, copy unsaved work before reloading the newer project. Website downloads are planned for Milestone 6.
+5. Use the toolbar to undo and redo. The editor saves automatically after a short pause. **Save** sends changes immediately. Wait for **Saved** before leaving. If a save fails, keep the tab open, correct any invalid fields or restore connectivity, then choose **Retry save**. For a revision conflict, copy unsaved work before reloading the newer project.
+
+## Preview and download
+
+- Open **Accessibility checks** to review missing alternative text, low contrast and heading structure. Select a warning to jump to that section. These checks cover common issues and do not establish full accessibility compliance.
+- Choose **Preview** and switch between Desktop (1280 px), Tablet (768 px) and Mobile (390 px). On a smaller display, scroll horizontally to inspect a wider preview. Use **Edit** or Escape to return.
+- After the editor shows **Saved**, select **Export HTML** in the toolbar or preview. Open the downloaded HTML file directly in a browser. Photos, illustrations, styles and fonts work offline. Visiting external links still requires connectivity.
+- Use **Download HTML** in dashboard history to rebuild a previous export from its saved revision. Older history entries without snapshots have no download button. Deleting a project removes its stored history and images.
 
 ## Setup
 
@@ -23,6 +30,6 @@ Leave `MONGODB_URI` empty for local development on a trusted machine. A MongoDB 
 - `npm run dev` starts Vite and the API together; `npm run dev:web` and `npm run dev:api` run them separately.
 - `npm start` starts the API with a required `MONGODB_URI`. Production requires a separate private secret and HTTPS for secure cookies. TLS termination and deployment are future work.
 - `npm run lint`, `npm test`, and `npm run build` check the code, run isolated tests, and produce the frontend in `dist/`.
-- After building, run `npm run test:browser` with Google Chrome installed. It serves the built frontend and API on a temporary local port and exercises sign-up, project management, canvas editing and session handling at mobile and desktop widths.
+- After building, run `npm run test:browser` with Google Chrome installed. It serves the built frontend and API on a temporary local port, exercises editing and account flows, and compares an offline download against each preview size.
 
 Tests use their own temporary MongoDB instance and ignore the development database. They need access to download MongoDB on the first run. On Windows PowerShell, use `npm.cmd` in place of `npm` if script execution policy blocks `npm.ps1`.

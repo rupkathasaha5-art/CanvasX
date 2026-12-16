@@ -1,0 +1,23 @@
+@import './folio.css';
+@import '@fontsource-variable/space-grotesk/wght.css';
+@import '@fontsource-variable/fraunces/wght.css';
+@import '@fontsource-variable/fraunces/wght-italic.css';
+
+:root {
+  --font-sans: "Space Grotesk Variable", sans-serif;
+  --font-serif: "Fraunces Variable", serif;
+  --font-mono: ui-monospace, monospace;
+  font-family: var(--font-sans);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #faf9fd; }
+img, svg { display: block; max-width: 100%; height: auto; }
+h1, h2, h3 { text-wrap: balance; }
+h1, h2 { font-family: var(--font-serif); font-weight: 520; letter-spacing: -.045em; line-height: 1.13; }
+h3 { font-size: 1.23rem; font-weight: 680; letter-spacing: -.035em; }
+small { font-size: 80%; line-height: 1.6; }
+strong { font-weight: bolder; }
+.mt-4 { margin-top: 1rem; }
+a { color: inherit; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }

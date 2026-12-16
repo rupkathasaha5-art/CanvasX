@@ -91,17 +91,29 @@ export function projects({ Project, Export, Asset }) {
   router.get('/exports', async (req, res) => {
     res.json(await Export.find({ owner: req.user._id }).sort({ createdAt: -1 }));
   });
+  router.get('/exports/:exportId/snapshot', async (req, res) => {
+    const record = await Export.findOne({
+      _id: objectId.parse(req.params.exportId), owner: req.user._id, downloadable: true,
+    }).select('+snapshot');
+    if (!record?.snapshot || !await Project.exists({ _id: record.project, owner: req.user._id })) {
+      return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Export unavailable.' } });
+    }
+    res.json(record.snapshot);
+  });
   router.get('/projects/:id/exports', async (req, res) => {
     if (!await Project.exists(req.projectFilter)) return missing(res);
     res.json(await Export.find({ owner: req.user._id, project: req.params.id }).sort({ createdAt: -1 }));
   });
   router.post('/projects/:id/exports', async (req, res) => {
     const event = exportEvent.parse(req.body);
-    const project = await Project.findOne(req.projectFilter).select('revision');
+    const project = await Project.findOne(req.projectFilter).select('revision name document');
     if (!project) return missing(res);
     if (event.revision !== project.revision) return conflict(res);
-    const record = await Export.create({ ...event, owner: req.user._id, project: project._id });
-    res.status(201).json(record);
+    const snapshot = event.format === 'html' ? { name: project.name, document: project.document } : undefined;
+    const record = await Export.create({
+      ...event, owner: req.user._id, project: project._id, snapshot, downloadable: !!snapshot,
+    });
+    res.status(201).json(record.toObject({ useProjection: true }));
   });
   return router;
 }

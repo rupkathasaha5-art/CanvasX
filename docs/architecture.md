@@ -26,11 +26,12 @@ Use same-origin requests under `/api`. Send `X-CanvasX: 1` on every write, inclu
 | POST /projects/:id/images | Send raw image bytes with the corresponding JPEG, PNG or WebP MIME type. Returns an image ID (201). |
 | GET /images/:assetId | Returns an owned WebP image or 404 |
 | GET /exports | Lists the user's export history, newest first |
+| GET /exports/:exportId/snapshot | Returns the exported name and document only for an owned, downloadable revision whose project still exists |
 | GET, POST /projects/:id/exports | List project history or record the current `revision` and `format` (`html` or `zip`) for an owned project (201) |
 
 Errors use `{"error":{"code":"…","message":"…"}}`. Expect 400 for invalid input, 401 for missing authentication, 403 for rejected writes, 404 for absent or inaccessible projects, 409 for email or revision conflicts, 413 for oversized requests and 429 for throttling. A stale save requires reloading and reconciling edits.
 
-Export events represent client-reported successes. The API checks ownership, revision and format. It cannot verify a browser download. File creation and artifact storage are future work. Project deletion and history cleanup use separate writes, so interruption can leave history records behind.
+After initiating the download, the client records an export. The browser does not report whether the user finished saving the file. The server checks the owner and revision, then copies the saved name and document into HTML export records. List queries omit snapshots. History downloads rebuild that revision using the current renderer and original image references, so a later renderer change may affect the result. Project deletion and cleanup use separate writes, so interruption can leave history records behind.
 
 ## Documents, blocks and rendering
 
@@ -47,4 +48,8 @@ To add a block, define its defaults and validation in [shared/blocks.js](../shar
 
 Add a category by declaring a template name, category and ordered list of registered types in [model.js](../src/editor/model.js). Each application creates fresh IDs and independent content. The template dialog and canvas share the section renderer.
 
-Preview and export will consume the same normalized document and block rendering definitions. Export resolves owned assets, embeds or bundles them with fonts, styles and permitted scripts, sanitizes URLs and content, then creates a client-side Blob download. Offline and preview parity tests must cover each registered block; ZIP can be introduced when asset packaging needs it. The server must not trust client-provided export history or asset ownership.
+## Preview, accessibility and export
+
+[Publishing.jsx](../src/editor/Publishing.jsx) opens a sandboxed preview and uses the same HTML for download. [export.jsx](../src/editor/export.jsx) renders registered sections in a detached document, embeds owned WebP assets and WOFF2 fonts as data URLs, and includes the font licenses. The current sections use native links and inline SVG. The resulting single HTML file needs no script, server or ZIP. Its content security policy blocks scripts and remote resources. Missing assets and unsupported sections stop generation before a history record is requested.
+
+The editor and standalone stylesheet share [folio.css](../src/editor/folio.css). When adding a block, check its heading order, image references and responsive layout in the offline browser test. [accessibility.js](../src/editor/accessibility.js) uses relative luminance and a 4.5:1 normal-text threshold, checks uploaded image descriptions, and reports missing, duplicate, skipped or empty headings.
